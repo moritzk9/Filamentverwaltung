@@ -1,0 +1,127 @@
+"""HTTP-Abnahmetest für einen separaten Compose-Stack mit leerer Datenbank."""
+
+import argparse
+from http.cookiejar import CookieJar
+from pathlib import Path
+import re
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, build_opener
+from uuid import uuid4
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class Client:
+    def __init__(self, base):
+        self.base = base.rstrip("/")
+        self.opener = build_opener(HTTPCookieProcessor(CookieJar()), NoRedirect())
+
+    def request(self, path, expected=200, data=None):
+        encoded = urlencode(data).encode() if data is not None else None
+        try:
+            response = self.opener.open(self.base + path, encoded, timeout=15)
+        except HTTPError as error:
+            response = error
+        with response:
+            body = response.read().decode()
+            assert response.code == expected, (path, response.code, expected)
+            return body, response.headers
+
+    def csrf(self, path):
+        page, _ = self.request(path)
+        return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+
+    def login(self, password):
+        token = self.csrf("/anmelden")
+        self.request("/anmelden", 401, {"username": "team", "password": "", "csrf": token})
+        self.request("/anmelden", 303, {"username": "team", "password": password, "csrf": token})
+
+    def quantities(self, path, stock, target, order):
+        page, _ = self.request(path)
+        for key, value in (("stock", stock), ("target", target), ("order", order)):
+            assert f'data-quantity="{key}">{value}<' in page, (key, value)
+        return page
+
+
+def exercise(client):
+    token = client.csrf("/varianten/neu")
+    barcode = "00" + uuid4().hex
+    fields = {
+        "csrf": token, "barcode": barcode, "material": "PLA",
+        "manufacturer": "HTTP-" + uuid4().hex[:8], "color": "Blau",
+        "diameter": "1,75", "stock": "3", "target": "8",
+    }
+    client.request("/varianten/neu", 400, dict(fields, csrf=""))
+    _, headers = client.request("/varianten/neu", 303, fields)
+    detail = headers["Location"]
+    client.quantities(detail, 3, 8, 5)
+    search_path = "/?" + urlencode({"barcode": barcode})
+    search = client.quantities(search_path, 3, 8, 5)
+    assert f"<code>{barcode}</code>" in search
+    stripped, _ = client.request("/?" + urlencode({"barcode": barcode[2:]}))
+    assert "Keine Variante" in stripped
+
+    duplicate, _ = client.request("/varianten/neu", 409, fields)
+    assert "bereits einer Variante zugeordnet" in duplicate
+    second_fields = dict(fields, barcode=barcode + "0", stock="", target="")
+    _, headers = client.request("/varianten/neu", 303, second_fields)
+    second_detail = headers["Location"]
+    client.quantities(second_detail, 0, "—", "—")
+    client.request("/varianten/neu", 422, dict(second_fields, stock="1.5"))
+
+    edit = detail + "/bearbeiten"
+    client.request(edit)
+    client.request(edit, 409, dict(fields, barcode=second_fields["barcode"]))
+    client.request(edit, 303, dict(fields, color="Dunkelblau"))
+    assert "Dunkelblau" in client.quantities(detail, 3, 8, 5)
+
+    def book(kind, amount, status=303):
+        return client.request(detail + "/buchen", status, {
+            "csrf": token, "kind": kind, "amount": str(amount)
+        })[0]
+
+    book("receipt", 2)
+    client.quantities(detail, 5, 8, 3)
+    assert "übersteigt den verfügbaren Bestand" in book("usage", 6, 422)
+    client.quantities(detail, 5, 8, 3)
+    book("usage", 1)
+    client.quantities(detail, 4, 8, 4)
+    book("adjustment", 9)
+    client.quantities(detail, 9, 8, 0)
+    print("OK: Anlage, Bearbeitung, exakte Barcodesuche mit führenden Nullen, Eindeutigkeit")
+    print("OK: Ist 0 und Soll offen, Bedarf 5 → 3, Überentnahme abgewiesen, Verbrauch und Inventur")
+    return detail
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base_url")
+    parser.add_argument("password_file", type=Path)
+    parser.add_argument("state_file", type=Path)
+    parser.add_argument("--after-recreate", action="store_true")
+    args = parser.parse_args()
+    client = Client(args.base_url)
+    client.request("/gesund")
+    _, headers = client.request("/", 303)
+    assert headers["Location"] == "/anmelden"
+    client.request("/varianten/neu", 303, {"barcode": "00"})
+    client.login(args.password_file.read_text().strip())
+    print("OK: Login, ungültiges Passwort und gesperrte Zugriffe ohne Login")
+
+    if args.after_recreate:
+        detail = args.state_file.read_text().strip()
+        page = client.quantities(detail, 9, 8, 0)
+        assert "Dunkelblau" in page and "+5" in page
+        print("OK: Variante, Bestände und Buchungsverlauf nach Neuerstellung erhalten")
+    else:
+        args.state_file.write_text(exercise(client) + "\n")
+    client.request("/abmelden", 303, {"csrf": client.csrf("/")})
+    client.request("/", 303)
+
+
+if __name__ == "__main__":
+    main()

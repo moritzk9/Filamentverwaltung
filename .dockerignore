@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!requirements.txt
+!filament/
+!filament/**
+**/__pycache__/

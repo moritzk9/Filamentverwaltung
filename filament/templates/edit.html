@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Variante {{ 'anlegen' if creating else 'bearbeiten' }} · Filamentverwaltung{% endblock %}
+{% block content %}
+<a href="{{ url_for('index') }}">Zum Bestand</a>
+<h1>Variante {{ 'anlegen' if creating else 'bearbeiten' }}</h1>
+<form class="card grid" method="post" id="variant-form">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Barcode
+    <input name="barcode" type="text" autocomplete="off" value="{{ values.get('barcode', '') }}"
+           maxlength="120" required autofocus>
+  </label>
+  <label>Materialtyp
+    <input name="material" value="{{ values.get('material', '') }}" maxlength="80" required>
+  </label>
+  <label>Hersteller
+    <input name="manufacturer" value="{{ values.get('manufacturer', '') }}" maxlength="120" required>
+  </label>
+  <label>Farbe
+    <input name="color" value="{{ values.get('color', '') }}" maxlength="80" required>
+  </label>
+  <label>Durchmesser (mm)
+    <input name="diameter" value="{{ values.get('diameter', '')|string|replace('.', ',') }}"
+           inputmode="decimal" placeholder="1,75" maxlength="6" required>
+  </label>
+  <label>Sollbestand (Rollen)
+    <input name="target" value="{{ values.get('target') if values.get('target') is not none else '' }}"
+           inputmode="numeric" pattern="[0-9]+" maxlength="10" placeholder="Optional">
+  </label>
+  {% if creating %}
+  <label>Istbestand (Rollen)
+    <input name="stock" value="{{ values.get('stock', '') }}" inputmode="numeric"
+           pattern="[0-9]+" maxlength="10" placeholder="0">
+  </label>
+  {% endif %}
+  <div class="actions full">
+    <button type="submit">Variante speichern</button>
+    <a href="{{ url_for('index') }}">Abbrechen</a>
+  </div>
+</form>
+<script src="{{ url_for('static', filename='scanner.js') }}" defer></script>
+{% endblock %}

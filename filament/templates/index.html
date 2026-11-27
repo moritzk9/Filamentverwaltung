@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="heading">
+  <h1>Filamentbestand</h1>
+  <a class="button" href="{{ url_for('edit_variant') }}">Variante anlegen</a>
+</div>
+<form class="search" method="get">
+  <label for="search-barcode">Barcode</label>
+  <div class="actions">
+    <input id="search-barcode" name="barcode" value="{{ barcode }}" type="text"
+           autocomplete="off" maxlength="120" placeholder="Scannen oder eingeben" autofocus>
+    <button type="submit">Suchen</button>
+    {% if barcode %}<a href="{{ url_for('index') }}">Alle Varianten</a>{% endif %}
+  </div>
+</form>
+{% if variants %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Variante</th><th>Barcode</th><th>Ist</th><th>Soll</th><th>Bestellmenge</th></tr>
+    </thead>
+    <tbody>
+    {% for variant in variants %}
+      <tr>
+        <td>
+          <a class="variant" href="{{ url_for('detail', variant_id=variant.id) }}">{{ variant.material }} · {{ variant.color }}</a>
+          <small>{{ variant.manufacturer }} · {{ variant.diameter|string|replace('.', ',') }} mm</small>
+        </td>
+        <td><code>{{ variant.barcode }}</code></td>
+        {% include "_quantity_cells.html" %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif barcode %}
+<p class="card">Keine Variante für den Barcode <code>{{ barcode }}</code> gefunden.</p>
+{% else %}
+<p class="card">Es sind noch keine Varianten angelegt.</p>
+{% endif %}
+{% endblock %}
