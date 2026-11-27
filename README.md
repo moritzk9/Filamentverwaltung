@@ -2,7 +2,7 @@
 
 Interne Flask-Anwendung für Filamentvarianten und Bestände in ganzen Rollen. Der Teststack besteht aus Gunicorn, Microsoft SQL Server 2025 Standard Developer und einem einmalig ausgeführten Initialisierungsdienst. SQL Server speichert seine Daten im Compose-Volume `sql_data`. Der Datenbankport ist nur im Compose-Netz erreichbar.
 
-## Installation für den Ausbilder
+## Installation 
 
 Voraussetzungen sind ein Linux-Host mit x86-64, Docker Engine mit Compose v2, Python 3, freier Port 8080 und Lesezugriff auf das private Repository. Für SQL Server stehen mindestens 2 GiB RAM sowie zusätzlicher Speicher für das Betriebssystem und die App bereit. [Microsoft Quickstart für SQL-Server-Container](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker) · [Docker Engine auf Debian](https://docs.docker.com/engine/install/debian/)
 
