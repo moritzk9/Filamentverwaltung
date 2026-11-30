@@ -38,18 +38,54 @@
       </label>
     </section>
     <section class="card stack">
-      <h2>Bilder</h2>
+      <h2>Hintergrundbild</h2>
+      <fieldset class="background-gallery"{{ invalid('background_choice') }}>
+        <legend>Hintergrund auswählen</legend>
+        <div class="background-selection">
+          <img alt="Vorschau des ausgewählten Hintergrundbilds" data-preview-image="background"
+               {% if preview_background %}src="{{ preview_background }}"{% else %}hidden{% endif %}
+               {% if upload_url %}data-saved-src="{{ upload_url }}"{% endif %}>
+        </div>
+        <div class="background-options">
+          {% for image_id, label in backgrounds.items() %}
+          <label class="background-option">
+            <img src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '-thumb.webp') }}"
+                 alt="" width="320" height="180" loading="lazy">
+            <span><input type="radio" name="background_choice" value="{{ image_id }}"
+                         data-background-src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '.webp') }}"
+                         {% if background_choice == image_id %}checked{% endif %}> {{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="background-controls">
+          <label class="design-remove">
+            <input type="radio" name="background_choice" value="none"{% if background_choice == 'none' %} checked{% endif %}>
+            Kein Hintergrundbild
+          </label>
+          <label class="design-remove">
+            <input type="radio" name="background_choice" value="upload"{% if background_choice == 'upload' %} checked{% endif %}>
+            Eigenes Bild
+          </label>
+        </div>
+        {{ error_for('background_choice') }}
+        <div class="field">
+          <label for="design-background">Eigenes Hintergrundbild hochladen</label>
+          <input type="file" id="design-background" name="background" accept="image/png,image/jpeg,image/webp"{{ invalid('background', 'design-image-limits') }}>
+          {{ error_for('background') }}
+        </div>
+      </fieldset>
       <p class="hint" id="design-image-limits">PNG, JPEG oder WebP. Je Bild bis 5 MiB, 4096 Pixel pro Seite und 12 Megapixel.</p>
-      {% for key, label in assets.items() %}
+    </section>
+    <section class="card stack">
+      <h2>Logo</h2>
       <div class="field">
-        <label for="design-{{ key }}">{{ label }}</label>
-        <input type="file" id="design-{{ key }}" name="{{ key }}" accept="image/png,image/jpeg,image/webp"{{ invalid(key, 'design-image-limits') }}>
-        {{ error_for(key) }}
-        {% if team_design[key] %}
-        <label class="design-remove"><input type="checkbox" name="remove_{{ key }}" value="1"> {{ label }} entfernen</label>
+        <label for="design-logo">Logo hochladen</label>
+        <input type="file" id="design-logo" name="logo" accept="image/png,image/jpeg,image/webp"{{ invalid('logo', 'design-image-limits') }}>
+        {{ error_for('logo') }}
+        {% if team_design.logo %}
+        <label class="design-remove"><input type="checkbox" name="remove_logo" value="1"> Logo entfernen</label>
         {% endif %}
       </div>
-      {% endfor %}
     </section>
   </div>
   <section class="card stack settings-preview">
@@ -59,11 +95,12 @@
     <div class="preview-mode" data-preview="{{ mode }}">
       <h3>{{ title }}</h3>
       <div class="preview-canvas">
-        {% for key in assets %}
-        <img class="preview-{{ key }}" alt="" data-preview-image="{{ key }}"{% if team_design[key] %}
-             src="{{ url_for('design.asset', filename=team_design[key]) }}" data-saved-src="{{ url_for('design.asset', filename=team_design[key]) }}"
+        <img class="preview-background" alt="" data-preview-image="background"
+             {% if preview_background %}src="{{ preview_background }}"{% else %}hidden{% endif %}
+             {% if upload_url %}data-saved-src="{{ upload_url }}"{% endif %}>
+        <img class="preview-logo" alt="" data-preview-image="logo"{% if team_design.logo %}
+             src="{{ url_for('design.asset', filename=team_design.logo) }}" data-saved-src="{{ url_for('design.asset', filename=team_design.logo) }}"
              {% else %} hidden{% endif %}>
-        {% endfor %}
         <p class="preview-brand">Filamentverwaltung</p>
         <div class="preview-search preview-surface" aria-hidden="true">
           <span>Suche</span><span class="preview-control">PLA Plus</span><span class="preview-action">Suchen</span>

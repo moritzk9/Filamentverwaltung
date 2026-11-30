@@ -164,8 +164,8 @@ def finish(browser, base, state):
     assert assert_team_design(second, "dark") == new_assets
     expect(second.locator(".auth-card .design-logo")).to_be_visible()
 
-    for key in ("background", "logo"):
-        first.locator(f'input[name="remove_{key}"]').check()
+    first.get_by_role("radio", name="Kein Hintergrundbild").check()
+    first.locator('input[name="remove_logo"]').check()
     first.get_by_role("button", name="Speichern", exact=True).click()
     expect(first.locator(".brand .design-logo")).to_have_count(0)
     assert first.locator("body").evaluate("el => getComputedStyle(el, '::before').backgroundImage") == "none"

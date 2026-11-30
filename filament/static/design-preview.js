@@ -3,6 +3,8 @@ const panels = document.querySelectorAll("[data-preview]");
 const fields = form.elements;
 const imageKinds = ["background", "logo"];
 const imageUrls = new Map();
+const backgroundOptions = form.querySelectorAll('input[name="background_choice"]');
+const uploadOption = form.querySelector('input[name="background_choice"][value="upload"]');
 
 function luminance(hex) {
   const rgb = [1, 3, 5].map(start => {
@@ -46,10 +48,14 @@ function previewColors() {
 }
 
 function previewImages() {
+  const background = form.querySelector('input[name="background_choice"]:checked');
   for (const kind of imageKinds) {
     const remove = fields.namedItem("remove_" + kind)?.checked;
     for (const image of document.querySelectorAll('[data-preview-image="' + kind + '"]')) {
-      const source = remove ? "" : imageUrls.get(kind) || image.dataset.savedSrc;
+      let source = remove ? "" : imageUrls.get(kind) || image.dataset.savedSrc;
+      if (kind === "background" && background !== uploadOption) {
+        source = background?.dataset.backgroundSrc;
+      }
       if (source && image.getAttribute("src") !== source) image.src = source;
       if (!source) image.removeAttribute("src");
       image.hidden = !source;
@@ -57,12 +63,27 @@ function previewImages() {
   }
 }
 
+function clearImageUrl(kind) {
+  if (imageUrls.has(kind)) URL.revokeObjectURL(imageUrls.get(kind));
+  imageUrls.delete(kind);
+}
+
+for (const option of backgroundOptions) {
+  option.addEventListener("change", () => {
+    if (option !== uploadOption) {
+      fields.background.value = "";
+      clearImageUrl("background");
+    }
+    previewImages();
+  });
+}
+
 for (const kind of imageKinds) {
   fields[kind].addEventListener("change", () => {
-    if (imageUrls.has(kind)) URL.revokeObjectURL(imageUrls.get(kind));
-    imageUrls.delete(kind);
+    clearImageUrl(kind);
     const file = fields[kind].files[0];
     if (file) {
+      if (kind === "background") uploadOption.checked = true;
       const remove = fields.namedItem("remove_" + kind);
       if (remove) remove.checked = false;
       if (["image/png", "image/jpeg", "image/webp"].includes(file.type) && file.size <= 5 * 1024 * 1024) {
