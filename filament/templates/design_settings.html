@@ -43,23 +43,12 @@
       {% set key = 'background_' ~ mode %}
       {% set choice_field = key ~ '_choice' %}
       {% set view = background_views[mode] %}
-      <fieldset class="background-gallery" data-background-gallery="{{ key }}"{{ invalid(choice_field) }}>
+      <fieldset class="background-mode" data-background-mode="{{ key }}"{{ invalid(choice_field) }}>
         <legend>{{ title }}</legend>
         <div class="background-selection">
           <img alt="Vorschau des ausgewählten Hintergrundbilds" data-preview-image="{{ key }}"
                {% if view.preview_url %}src="{{ view.preview_url }}"{% else %}hidden{% endif %}
                {% if view.upload_url %}data-saved-src="{{ view.upload_url }}"{% endif %}>
-        </div>
-        <div class="background-options">
-          {% for image_id, label in backgrounds.items() %}
-          <label class="background-option">
-            <img src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '-thumb.webp') }}"
-                 alt="" width="320" height="180" loading="lazy">
-            <span><input type="radio" name="{{ choice_field }}" value="{{ image_id }}"
-                         data-background-src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '.webp') }}"
-                         {% if view.choice == image_id %}checked{% endif %}> {{ label }}</span>
-          </label>
-          {% endfor %}
         </div>
         <div class="background-controls">
           <label class="design-remove">

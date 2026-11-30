@@ -105,6 +105,14 @@ BEGIN
     EXEC(N'UPDATE dbo.TeamDesign SET background_dark = background WHERE background IS NOT NULL;');
 END;
 
+EXEC(N'
+    DECLARE @retired TABLE (name varchar(37));
+    INSERT @retired VALUES (''desktop''), (''full-hd''), (''full-hd-aktuell''), (''full-hd-wiweb''),
+        (''full-hd-modern''), (''full-hd-modern-logo''), (''4k-modern-logo'');
+    UPDATE dbo.TeamDesign SET background = NULL WHERE background IN (SELECT name FROM @retired);
+    UPDATE dbo.TeamDesign SET background_dark = NULL WHERE background_dark IN (SELECT name FROM @retired);
+');
+
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamDesign WHERE id = 1)
     INSERT dbo.TeamDesign (id) VALUES (1);
 

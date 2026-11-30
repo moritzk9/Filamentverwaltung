@@ -34,15 +34,6 @@ LOGO_FIELDS = ("logo_light", "logo_dark")
 BACKGROUND_FIELDS = ("background_light", "background_dark")
 ASSETS = (*BACKGROUND_FIELDS, *LOGO_FIELDS)
 DESIGN_UPLOAD_LIMIT = len(ASSETS) * UPLOAD_BYTES + 64 * 1024
-BACKGROUNDS = {
-    "desktop": "Desktop",
-    "full-hd": "Full HD",
-    "full-hd-aktuell": "Full HD · Aktuell",
-    "full-hd-wiweb": "Full HD · WIWeB",
-    "full-hd-modern": "Full HD · Modern",
-    "full-hd-modern-logo": "Full HD · Modern mit Logo",
-    "4k-modern-logo": "4K · Modern mit Logo",
-}
 
 
 class DesignError(ValueError):
@@ -77,13 +68,11 @@ def design_logo_url(mode):
 
 
 def background_url(mode, name):
-    if name is None:
-        return url_for("static", filename=f"backgrounds/default-{mode}.webp")
-    if name in BACKGROUNDS:
-        return url_for("static", filename=f"backgrounds/{name}.webp")
+    if name == "none":
+        return None
     if name and ASSET_NAME.fullmatch(name):
         return url_for("design.asset", filename=name)
-    return None
+    return url_for("static", filename=f"backgrounds/default-{mode}.webp")
 
 
 @design.app_template_global()
@@ -193,7 +182,7 @@ def settings_page(*, values=None, error=None, field_errors=None, password_errors
     for mode in MODES:
         name = getattr(current, f"background_{mode}")
         upload_url = background_url(mode, name) if name and ASSET_NAME.fullmatch(name) else None
-        saved_choice = "upload" if upload_url else name or "default"
+        saved_choice = "upload" if upload_url else "none" if name == "none" else "default"
         choice = (background_choices or {}).get(mode, saved_choice)
         preview_name = None if choice == "default" else choice
         preview_url = upload_url if choice == "upload" else background_url(mode, preview_name)
@@ -203,7 +192,7 @@ def settings_page(*, values=None, error=None, field_errors=None, password_errors
         modes=MODES, colors=COLORS, defaults=DEFAULT_PALETTES, fonts=FONTS, sizes=SIZES,
         saved_size=SIZES[saved.get("size", "normal")][1],
         error=error, field_errors=field_errors, password_errors=password_errors,
-        backgrounds=BACKGROUNDS, background_views=background_views,
+        background_views=background_views,
     ), status
 
 
@@ -228,7 +217,7 @@ def settings():
         if not is_logo:
             choice_field = f"{key}_choice"
             choice = request.form.get(choice_field)
-            if choice not in ("default", "none", "upload") and choice not in BACKGROUNDS:
+            if choice not in ("default", "none", "upload"):
                 errors[choice_field] = "Bitte wähle ein Hintergrundbild oder „Kein Hintergrundbild“."
                 continue
             choices[key.removeprefix("background_")] = choice

@@ -299,33 +299,17 @@ small { display: block; color: var(--muted); font-size: 0.875rem; }
 }
 .palette legend { padding-inline: 0.35rem; font-weight: 650; }
 .palette input { padding: 0.25rem; }
-.background-gallery {
+.background-mode {
   min-width: 0; margin: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.6rem;
 }
-.background-gallery legend { padding-inline: 0.35rem; font-weight: 650; }
+.background-mode legend { padding-inline: 0.35rem; font-weight: 650; }
 .background-selection { margin-bottom: 0.65rem; }
 .background-selection:has(img[hidden]) { display: none; }
 .background-selection img {
   display: block; width: 100%; height: clamp(5rem, 17vw, 9rem); object-fit: cover; border-radius: 0.5rem;
 }
-.background-options {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.55rem;
-}
-.background-option {
-  display: grid; grid-template-rows: auto 1fr; gap: 0; cursor: pointer;
-  border: 1px solid var(--input-line); border-radius: 0.5rem; background: var(--subtle);
-}
-.background-option:has(input:checked) {
-  border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); background: var(--accent-quiet);
-}
-.background-option img {
-  width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.45rem 0.45rem 0 0;
-}
-.background-option span {
-  display: flex; align-items: start; gap: 0.35rem; padding: 0.4rem; font-size: 0.875rem;
-}
 .background-controls { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
-.background-gallery input[type="radio"] {
+.background-mode input[type="radio"] {
   flex: none; width: 1.1rem; min-height: 0; height: 1.1rem; margin: 0.1rem 0 0; accent-color: var(--primary-fill);
 }
 .design-remove { display: flex; align-items: center; min-height: 2.75rem; }

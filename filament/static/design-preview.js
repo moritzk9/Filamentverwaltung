@@ -3,8 +3,8 @@ const panels = document.querySelectorAll("[data-preview]");
 const fields = form.elements;
 const imageKinds = ["background_light", "background_dark", "logo_light", "logo_dark"];
 const imageUrls = new Map();
-const galleries = new Map(Array.from(form.querySelectorAll("[data-background-gallery]"),
-  gallery => [gallery.dataset.backgroundGallery, gallery]));
+const backgroundModes = new Map(Array.from(form.querySelectorAll("[data-background-mode]"),
+  fieldset => [fieldset.dataset.backgroundMode, fieldset]));
 
 function luminance(hex) {
   const rgb = [1, 3, 5].map(start => {
@@ -50,7 +50,7 @@ function previewColors() {
 function previewImages() {
   for (const image of form.querySelectorAll("[data-preview-image]")) {
     const kind = image.dataset.previewImage;
-    const background = galleries.get(kind)?.querySelector('input[type="radio"]:checked');
+    const background = backgroundModes.get(kind)?.querySelector('input[type="radio"]:checked');
     const remove = fields.namedItem("remove_" + kind)?.checked;
     let source = remove ? image.dataset.defaultSrc : imageUrls.get(kind) || image.dataset.savedSrc;
     if (background && background.value !== "upload") {
@@ -67,8 +67,8 @@ function clearImageUrl(kind) {
   imageUrls.delete(kind);
 }
 
-for (const [kind, gallery] of galleries) {
-  for (const option of gallery.querySelectorAll('input[type="radio"]')) {
+for (const [kind, fieldset] of backgroundModes) {
+  for (const option of fieldset.querySelectorAll('input[type="radio"]')) {
     option.addEventListener("change", () => {
       if (option.value !== "upload") {
         fields[kind].value = "";
@@ -80,7 +80,7 @@ for (const [kind, gallery] of galleries) {
 }
 
 for (const kind of imageKinds) {
-  const uploadOption = galleries.get(kind)?.querySelector('input[value="upload"]');
+  const uploadOption = backgroundModes.get(kind)?.querySelector('input[value="upload"]');
   fields[kind].addEventListener("change", () => {
     clearImageUrl(kind);
     const file = fields[kind].files[0];

@@ -1,4 +1,4 @@
-"""Abnahme der Hintergrundgalerie im getrennten Compose-Stack mit vorhandenem Testprofil Lena."""
+"""Abnahme der Hintergrundauswahl im getrennten Compose-Stack mit vorhandenem Testprofil Lena."""
 
 import argparse
 from pathlib import Path
@@ -11,10 +11,8 @@ from design_browser import no_page_overflow, readable_contrast
 from design_settings_browser import login
 
 
-PRESET_ID = "4k-modern-logo"
-PRESET_URL = f"/static/backgrounds/{PRESET_ID}.webp"
 DEFAULTS = {mode: f"/static/backgrounds/default-{mode}.webp" for mode in ("light", "dark")}
-SAVED = {"light": PRESET_URL, "dark": None}
+SAVED = {"light": DEFAULTS["light"], "dark": None}
 
 
 def assert_background(page, expected):
@@ -29,10 +27,10 @@ def assert_background(page, expected):
 
 
 def assert_active(page):
-    expect(page.locator(f'input[name="background_light_choice"][value="{PRESET_ID}"]')).to_be_checked()
+    expect(page.locator('input[name="background_light_choice"][value="default"]')).to_be_checked()
     expect(page.locator('input[name="background_dark_choice"][value="none"]')).to_be_checked()
     for image in page.locator('[data-preview-image="background_light"]').all():
-        expect(image).to_have_attribute("src", PRESET_URL)
+        expect(image).to_have_attribute("src", DEFAULTS["light"])
     for image in page.locator('[data-preview-image="background_dark"]').all():
         expect(image).to_be_hidden()
     assert_background(page, SAVED[page.locator("html").get_attribute("data-theme")])
@@ -68,25 +66,15 @@ def save(browser, base, password):
         switch.click()
     editor.goto("/einstellungen")
     expect(editor.get_by_role("heading", name="Hintergrundbild", exact=True)).to_be_visible()
-    for gallery in editor.locator(".background-gallery").all():
-        expect(gallery.get_by_role("radio", name="Standardbild")).to_be_checked()
-    thumbs = editor.locator(".background-option img")
-    expect(thumbs).to_have_count(14)
-    for thumbnail in set(thumbs.evaluate_all("images => images.map(image => image.src)")):
-        assert editor.request.get(thumbnail).headers["content-type"] == "image/webp"
-        assert editor.request.get(thumbnail.replace("-thumb.webp", ".webp")).ok
+    for fieldset in editor.locator(".background-mode").all():
+        radios = fieldset.get_by_role("radio")
+        assert radios.evaluate_all("options => options.map(option => option.value)") == ["default", "none", "upload"]
+        expect(fieldset.get_by_role("radio", name="Standardbild")).to_be_checked()
+    assert editor.request.get("/static/backgrounds/4k-modern-logo.webp").status == 404
     no_page_overflow(editor)
 
-    light_gallery = editor.locator('[data-background-gallery="background_light"]')
-    dark_gallery = editor.locator('[data-background-gallery="background_dark"]')
-    light_gallery.get_by_role("radio", name="Desktop", exact=True).check()
-    expect(light_gallery.locator(".background-selection img")).to_have_attribute("src", "/static/backgrounds/desktop.webp")
-    preset = editor.locator(f'input[name="background_light_choice"][value="{PRESET_ID}"]')
-    preset.locator("xpath=ancestor::label").locator("img").click()
-    expect(preset).to_be_checked()
-    for preview in editor.locator('[data-preview-image="background_light"]').all():
-        expect(preview).to_have_attribute("src", PRESET_URL)
-    dark_gallery.get_by_role("radio", name="Kein Hintergrundbild").check()
+    dark_options = editor.locator('[data-background-mode="background_dark"]')
+    dark_options.get_by_role("radio", name="Kein Hintergrundbild").check()
     for preview in editor.locator('[data-preview-image="background_dark"]').all():
         expect(preview).to_be_hidden()
     assert_background(editor, DEFAULTS["dark"])
@@ -96,14 +84,14 @@ def save(browser, base, password):
     fields = editor.locator("#design-settings").evaluate(
         "form => Object.fromEntries([...new FormData(form)].filter(([, value]) => typeof value === 'string'))"
     )
-    invalid = editor.request.post("/einstellungen", multipart={**fields, "background_dark_choice": "unbekannt"})
+    invalid = editor.request.post("/einstellungen", multipart={**fields, "background_dark_choice": "4k-modern-logo"})
     assert invalid.status == 422
     editor.get_by_role("button", name="Speichern", exact=True).click()
     expect(editor.get_by_role("status").filter(has_text="Design für das Team gespeichert.")).to_be_visible()
     assert_active(editor)
     other.reload()
-    assert_background(other, PRESET_URL)
-    print("OK: Standards wechseln beim Umschalten und Neuladen. Galerie, Ausblenden, Vorschau und teamweites Speichern geprüft.")
+    assert_background(other, DEFAULTS["light"])
+    print("OK: Standards wechseln beim Umschalten und Neuladen. Alte Motive entfernt. Ausblenden, Vorschau und teamweites Speichern geprüft.")
     editor.close()
     other.close()
 
