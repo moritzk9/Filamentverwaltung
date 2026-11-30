@@ -34,7 +34,7 @@ def upload_design(client):
         f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
         for name, value in fields.items()
     ]
-    for name in ("background", "logo"):
+    for name in ("background", "logo_light", "logo_dark"):
         parts.append(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="fixture.png"\r\n'
             "Content-Type: image/png\r\n\r\n".encode() + IMAGE + b"\r\n"
@@ -55,7 +55,7 @@ def upload_design(client):
 def design_state(client):
     page, _ = client.request("/einstellungen")
     paths = sorted(set(re.findall(r"/design-bilder/[a-f0-9]{32}\.webp", page)))
-    assert len(paths) == 2
+    assert len(paths) == 3
     assets = {}
     for path in paths:
         with client.opener.open(client.base + path, timeout=15) as response:
@@ -81,7 +81,7 @@ def main():
         variant = seed(client)
         upload_design(client)
         args.state_file.write_text(json.dumps({"profile": profile, "variant": variant, "design": design_state(client)}))
-        print("OK: Profil, Variante, Buchung, Einstellungen und beide Uploads angelegt")
+        print("OK: Profil, Variante, Buchung, Einstellungen und drei Uploads angelegt")
     else:
         state = json.loads(args.state_file.read_text())
         client = Client(args.base_url)

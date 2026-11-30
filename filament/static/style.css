@@ -68,8 +68,12 @@ header { background: var(--surface); border-bottom: 1px solid var(--line); }
   flex: 0 1 auto;
 }
 .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brand .design-logo { flex: none; width: auto; height: auto; max-width: 2rem; max-height: 1.75rem; object-fit: contain; }
-.auth-card .design-logo { display: block; width: auto; height: auto; max-width: min(100%, 9rem); max-height: 5rem; margin-bottom: 1rem; }
+.design-logo { display: block; }
+.design-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+:root:not([data-theme="dark"]) .design-logo [data-logo-mode="dark"],
+:root[data-theme="dark"] .design-logo [data-logo-mode="light"] { display: none; }
+.brand .design-logo { flex: none; width: 2rem; height: 1.75rem; }
+.auth-card .design-logo { width: min(100%, 9rem); height: 5rem; margin-bottom: 1rem; }
 .header-actions { margin-inline-start: auto; flex-wrap: nowrap; flex: none; gap: 0.45rem; }
 .theme-toggle { gap: 0.35rem; font-size: 0.86rem; white-space: nowrap; padding-inline: 0.55rem; }
 .theme-toggle[hidden] { display: none; }
@@ -337,7 +341,7 @@ small { display: block; color: var(--muted); font-size: 0.875rem; }
   position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover;
   border-radius: inherit; opacity: 0.16;
 }
-.preview-logo { max-width: 4rem; max-height: 2.5rem; object-fit: contain; }
+.preview-logo { width: 4rem; height: 2.5rem; object-fit: contain; }
 .preview-surface { padding: 0.65rem; border-radius: 0.48rem; background: var(--preview-surface); }
 .preview-search, .preview-stock { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; }
 .preview-search { font-size: 0.87em; }

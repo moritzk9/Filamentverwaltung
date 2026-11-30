@@ -52,17 +52,17 @@ def assert_background_color(page, hex_color):
 
 
 def assert_assets(page):
-    logo = page.locator(".brand .design-logo")
-    expect(logo).to_have_count(1)
-    page.wait_for_function("document.querySelector('.brand .design-logo')?.naturalWidth > 0")
-    logo_url = logo.get_attribute("src")
+    logos = page.locator(".brand .design-logo")
+    logo_urls = [logos.locator(f'img[data-logo-mode="{mode}"]').get_attribute("src") for mode in ("light", "dark")]
+    expect(logos.locator("img:visible")).to_have_count(1)
+    assert logo_urls[0] != logo_urls[1]
     background = page.locator("body").evaluate("el => getComputedStyle(el, '::before').backgroundImage")
     assert "/design-bilder/" in background
     background_url = background.split('"')[1]
-    for variant in (logo_url, background_url):
+    for variant in (*logo_urls, background_url):
         response = page.request.get(variant)
         assert response.ok and response.headers["content-type"] == "image/webp"
-    return logo_url, background_url
+    return (*logo_urls, background_url)
 
 
 def assert_team_design(page, mode):
@@ -82,7 +82,7 @@ def save_first(browser, base, password, state):
     second.goto(base + "/einstellungen")
     expect(second).to_have_url(base + "/anmelden")
     rejected = second.request.post(base + "/einstellungen", multipart={
-        "logo": image_file("anon.png", "PNG"),
+        "logo_light": image_file("anon.png", "PNG"),
     }, max_redirects=0)
     assert rejected.status == 303 and rejected.headers["location"] == "/anmelden"
     login(first, base, password)
@@ -95,18 +95,18 @@ def save_first(browser, base, password, state):
     reveal_navigation(first).get_by_role("link", name="Einstellungen", exact=True).click()
     expect(first.get_by_role("link", name="Einstellungen", exact=True)).to_have_attribute("aria-current", "page")
 
-    logo_input = first.locator("#design-logo")
+    logo_input = first.locator("#design-logo-light")
     logo_input.set_input_files(image_file("getarnt.png", "GIF"))
     first.get_by_role("button", name="Speichern", exact=True).click()
-    expect(first.locator("#error-logo")).to_contain_text("kein lesbares")
+    expect(first.locator("#error-logo_light")).to_contain_text("kein lesbares")
     logo_input.set_input_files(image_file("zu-breit.png", "PNG", size=(4100, 4)))
     first.get_by_role("button", name="Speichern", exact=True).click()
-    expect(first.locator("#error-logo")).to_contain_text("höchstens 4096")
+    expect(first.locator("#error-logo_light")).to_contain_text("höchstens 4096")
     logo_input.set_input_files({
         "name": "zu-gross.png", "mimeType": "image/png", "buffer": bytes(5 * 1024 * 1024 + 1),
     })
     first.get_by_role("button", name="Speichern", exact=True).click()
-    expect(first.locator("#error-logo")).to_contain_text("höchstens 5 MiB")
+    expect(first.locator("#error-logo_light")).to_contain_text("höchstens 5 MiB")
 
     set_color(first, "light", "text", "#ffffff")
     expect(first.locator('[data-preview="light"] .preview-warning')).to_contain_text("Geringer Kontrast")
@@ -116,12 +116,14 @@ def save_first(browser, base, password, state):
     first.get_by_label("Schriftart").select_option("georgia")
     first.get_by_label("Schriftgröße").select_option("large")
     logo_input.set_input_files(image_file("logo.png", "PNG"))
+    first.locator("#design-logo-dark").set_input_files(image_file("dunkel.png", "PNG", size=(40, 80)))
     first.locator("#design-background").set_input_files(image_file("wand.jpg", "JPEG"))
     expect(first.locator('[data-preview="light"] .preview-logo')).to_have_attribute("src", re.compile("^blob:"))
+    expect(first.locator('[data-preview="dark"] .preview-logo')).to_have_attribute("src", re.compile("^blob:"))
     expect(first.locator('[data-preview="dark"] .preview-background')).to_have_attribute("src", re.compile("^blob:"))
     second.reload()
     assert_background_color(second, "#17191d")
-    expect(second.locator(".brand .design-logo")).to_have_count(0)
+    expect(second.locator(".brand .design-logo img:visible")).to_have_attribute("src", "/static/logos/default-dark.png")
     assert_background_color(first, "#f3f5f8")
 
     first.get_by_role("button", name="Speichern", exact=True).click()
@@ -151,11 +153,11 @@ def finish(browser, base, state):
     expect(second.locator(".auth-card .design-logo")).to_be_visible()
     print("OK: Farben, Schrift, Logo und Hintergrund nach Neuerstellen des App-Containers")
 
-    for key in ("background", "logo"):
+    for key in ("background", "logo-light", "logo-dark"):
         first.locator("#design-" + key).set_input_files(image_file(key + ".webp", "WEBP", color=(230, 80, 60)))
     first.get_by_role("button", name="Speichern", exact=True).click()
     new_assets = assert_team_design(first, "light")
-    assert old_assets[0] != new_assets[0] and old_assets[1] != new_assets[1]
+    assert set(old_assets).isdisjoint(new_assets)
     assert all(first.request.get(url).status == 404 for url in old_assets)
 
     second.locator("#profile-toggle").click()
@@ -164,10 +166,17 @@ def finish(browser, base, state):
     assert assert_team_design(second, "dark") == new_assets
     expect(second.locator(".auth-card .design-logo")).to_be_visible()
 
-    first.get_by_role("radio", name="Kein Hintergrundbild").check()
-    first.locator('input[name="remove_logo"]').check()
+    first.locator('input[name="remove_logo_light"]').check()
+    expect(first.locator('[data-preview="light"] .preview-logo')).to_have_attribute("src", "/static/logos/default-light.png")
     first.get_by_role("button", name="Speichern", exact=True).click()
-    expect(first.locator(".brand .design-logo")).to_have_count(0)
+    expect(first.locator(".brand .design-logo img:visible")).to_have_attribute("src", "/static/logos/default-light.png")
+    expect(first.locator('.brand img[data-logo-mode="dark"]')).to_have_attribute("src", new_assets[1])
+    assert first.request.get(new_assets[0]).status == 404
+    assert first.request.get(new_assets[1]).ok
+    first.get_by_role("radio", name="Kein Hintergrundbild").check()
+    first.locator('input[name="remove_logo_dark"]').check()
+    first.get_by_role("button", name="Speichern", exact=True).click()
+    expect(first.locator('.brand img[data-logo-mode="dark"]')).to_have_attribute("src", "/static/logos/default-dark.png")
     assert first.locator("body").evaluate("el => getComputedStyle(el, '::before').backgroundImage") == "none"
     assert all(first.request.get(url).status == 404 for url in new_assets)
 

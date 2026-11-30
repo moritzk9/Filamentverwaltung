@@ -16,6 +16,14 @@ def assert_mode(page, mode):
     expect(switch).to_have_attribute("aria-checked", "true" if mode == "dark" else "false")
     expect(switch.locator("[data-theme-label]")).to_have_text("Dunkel" if mode == "dark" else "Hell")
     assert page.evaluate("getComputedStyle(document.documentElement).colorScheme") == mode
+    for placement in page.locator(".design-logo").all():
+        visible = placement.locator(f'img[data-logo-mode="{mode}"]')
+        expect(placement.locator("img:visible")).to_have_count(1)
+        expect(visible).to_be_visible()
+        expect(visible).to_have_attribute("src", f"/static/logos/default-{mode}.png")
+        expect(visible).to_have_css("object-fit", "contain")
+        expect(visible).to_have_js_property("complete", True)
+        assert visible.evaluate("img => img.naturalWidth > 0")
     box = switch.bounding_box()
     assert box["height"] >= 44 and box["x"] + box["width"] <= page.viewport_size["width"]
     readable_contrast(switch)
@@ -59,6 +67,7 @@ def exercise(page, base, password, profile, detail, initial_mode, screenshots):
     assert_mode(page, initial_mode)
     assert_mode_before_paint(page, initial_mode)
     assert page.evaluate("localStorage.getItem('filament-theme')") is None
+    initial_logo_sizes = [logo.bounding_box() for logo in page.locator(".design-logo").all()]
 
     switch = page.get_by_role("switch", name="Dunkelmodus")
     for _ in range(15):
@@ -74,6 +83,7 @@ def exercise(page, base, password, profile, detail, initial_mode, screenshots):
     page.keyboard.press("Space")
     other_mode = "light" if initial_mode == "dark" else "dark"
     assert_mode(page, other_mode)
+    assert [logo.bounding_box() for logo in page.locator(".design-logo").all()] == initial_logo_sizes
     assert page.evaluate("localStorage.getItem('filament-theme')") == other_mode
     page.reload()
     assert_mode(page, other_mode)
@@ -82,6 +92,14 @@ def exercise(page, base, password, profile, detail, initial_mode, screenshots):
     page.get_by_label("Benutzername").fill("team")
     page.get_by_label("Passwort").fill(password)
     page.get_by_role("button", name="Anmelden").click()
+    expect(page.get_by_role("heading", name="Wer arbeitet gerade?")).to_be_visible()
+    assert_mode(page, other_mode)
+    switch.click()
+    assert_mode(page, initial_mode)
+    page.reload()
+    assert_mode(page, initial_mode)
+    assert_mode_before_paint(page, initial_mode)
+    switch.click()
     assert_mode(page, other_mode)
     page.get_by_label("Profil", exact=True).select_option(label="Lena")
     page.get_by_role("button", name="Profil auswählen").click()

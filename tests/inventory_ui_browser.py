@@ -135,7 +135,7 @@ def check_preview(page, base, width):
         expect(panel.locator(".preview-search")).to_contain_text("Suche")
         expect(panel.locator(".preview-stock")).to_contain_text("Zu bestellen")
     if width == 390:
-        assert page.locator(".settings-preview").bounding_box()["y"] > page.locator("#design-logo").bounding_box()["y"]
+        assert page.locator(".settings-preview").bounding_box()["y"] > page.locator("#design-logo-dark").bounding_box()["y"]
     page.locator('[name="light_text"]').fill("#ffffff")
     expect(light.locator(".preview-warning")).to_contain_text("Text und Fläche")
     page.locator('[name="light_text"]').fill("#19212e")

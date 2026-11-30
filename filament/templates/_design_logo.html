@@ -1,3 +1,4 @@
-{% if team_design.logo -%}
-<img class="design-logo" src="{{ url_for('design.asset', filename=team_design.logo) }}" alt="">
-{%- endif %}
+<span class="design-logo" aria-hidden="true">
+  <img data-logo-mode="light" src="{{ design_logo_url('light') }}" alt="">
+  <img data-logo-mode="dark" src="{{ design_logo_url('dark') }}" alt="">
+</span>

@@ -15,7 +15,6 @@ from .db import transaction
 design = Blueprint("design", __name__)
 ASSET_ROOT = Path("/var/lib/filament-design")
 UPLOAD_BYTES = 5 * 1024 * 1024
-DESIGN_UPLOAD_LIMIT = 2 * UPLOAD_BYTES + 64 * 1024
 ASSET_NAME = re.compile(r"[a-f0-9]{32}\.webp")
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 MODES = {"light": "Hell", "dark": "Dunkel"}
@@ -31,7 +30,9 @@ FONTS = {
     "mono": ("System-Monospace", 'ui-monospace, "SFMono-Regular", Consolas, monospace'),
 }
 SIZES = {"small": ("Klein", "93.75%"), "normal": ("Standard", "100%"), "large": ("Groß", "112.5%")}
-ASSETS = ("background", "logo")
+LOGO_FIELDS = ("logo_light", "logo_dark")
+ASSETS = ("background", *LOGO_FIELDS)
+DESIGN_UPLOAD_LIMIT = len(ASSETS) * UPLOAD_BYTES + 64 * 1024
 BACKGROUNDS = {
     "desktop": "Desktop",
     "full-hd": "Full HD",
@@ -54,7 +55,7 @@ class StaleDesign(DesignError):
 def select_design(cursor, *, lock=False):
     hint = " WITH (UPDLOCK, HOLDLOCK)" if lock else ""
     return cursor.execute(
-        f"SELECT settings, background, logo, revision FROM dbo.TeamDesign{hint} WHERE id = 1"
+        f"SELECT settings, background, logo AS logo_light, logo_dark, revision FROM dbo.TeamDesign{hint} WHERE id = 1"
     ).fetchone()
 
 
@@ -63,6 +64,14 @@ def get_design():
         with transaction() as cursor:
             g.team_design = select_design(cursor)
     return g.team_design
+
+
+@design.app_template_global()
+def design_logo_url(mode):
+    filename = getattr(get_design(), f"logo_{mode}")
+    if filename:
+        return url_for("design.asset", filename=filename)
+    return url_for("static", filename=f"logos/default-{mode}.png")
 
 
 def background_url(name):
@@ -140,7 +149,8 @@ def save_design(settings, changes):
             previous = select_design(cursor, lock=True)
             if bytes(previous.revision).hex() != request.form.get("revision"):
                 raise StaleDesign("Das Design wurde in einer anderen Sitzung geändert. Bitte prüfe den aktuellen Stand.")
-            names = {key: getattr(previous, key) for key in ASSETS}
+            previous_names = {key: getattr(previous, key) for key in ASSETS}
+            names = previous_names.copy()
             for key, content in changes.items():
                 name = content
                 if isinstance(content, bytes):
@@ -151,16 +161,18 @@ def save_design(settings, changes):
                         output.write(content)
                 names[key] = name
             cursor.execute(
-                "UPDATE dbo.TeamDesign SET settings = ?, background = ?, logo = ? WHERE id = 1",
-                json.dumps(settings), names["background"], names["logo"],
+                "UPDATE dbo.TeamDesign SET settings = ?, background = ?, logo = ?, logo_dark = ? WHERE id = 1",
+                json.dumps(settings), names["background"], names["logo_light"], names["logo_dark"],
             )
-    except OSError as error:
+    except Exception as error:
         for name in staged:
             remove_file(name)
-        raise DesignError("Die Bilder konnten nicht gespeichert werden.") from error
+        if isinstance(error, OSError):
+            raise DesignError("Die Bilder konnten nicht gespeichert werden.") from error
+        raise
 
-    for key in changes:
-        remove_file(getattr(previous, key))
+    for name in set(previous_names.values()) - set(names.values()):
+        remove_file(name)
 
 
 def settings_page(*, values=None, error=None, field_errors=None, password_errors=None,
@@ -210,11 +222,11 @@ def settings():
         if key == "background" and choice != "upload":
             continue
         upload = request.files.get(key)
-        if key == "logo" and request.form.get("remove_logo"):
+        if key in LOGO_FIELDS and request.form.get(f"remove_{key}"):
             changes[key] = None
         elif upload and upload.filename:
             try:
-                changes[key] = decode_image(upload, logo=key == "logo")
+                changes[key] = decode_image(upload, logo=key in LOGO_FIELDS)
             except DesignError as error:
                 errors[key] = str(error)
         elif key == "background" and not (current.background and ASSET_NAME.fullmatch(current.background)):
@@ -240,7 +252,7 @@ def settings():
 def reset():
     if request.method == "POST":
         try:
-            save_design({}, {"background": None, "logo": None})
+            save_design({}, dict.fromkeys(ASSETS))
         except DesignError as error:
             return settings_page(error=str(error), status=409)
         flash("Standardeinstellungen wiederhergestellt.", "success")
@@ -287,6 +299,6 @@ def asset(filename):
     if not ASSET_NAME.fullmatch(filename):
         abort(404)
     current = get_design()
-    if filename not in (current.logo, current.background):
+    if filename not in (current.logo_light, current.logo_dark, current.background):
         abort(404)
     return send_from_directory(ASSET_ROOT, filename, mimetype="image/webp")

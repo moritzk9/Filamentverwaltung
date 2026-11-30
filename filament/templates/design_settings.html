@@ -77,15 +77,18 @@
       <p class="hint" id="design-image-limits">PNG, JPEG oder WebP. Je Bild bis 5 MiB, 4096 Pixel pro Seite und 12 Megapixel.</p>
     </section>
     <section class="card stack">
-      <h2>Logo</h2>
+      <h2>Logos</h2>
+      {% for mode, title in [('light', 'Hellmodus'), ('dark', 'Dunkelmodus')] %}
+      {% set logo_field = 'logo_' ~ mode %}
       <div class="field">
-        <label for="design-logo">Logo hochladen</label>
-        <input type="file" id="design-logo" name="logo" accept="image/png,image/jpeg,image/webp"{{ invalid('logo', 'design-image-limits') }}>
-        {{ error_for('logo') }}
-        {% if team_design.logo %}
-        <label class="design-remove"><input type="checkbox" name="remove_logo" value="1"> Logo entfernen</label>
+        <label for="design-logo-{{ mode }}">Logo für den {{ title }} hochladen</label>
+        <input type="file" id="design-logo-{{ mode }}" name="{{ logo_field }}" accept="image/png,image/jpeg,image/webp"{{ invalid(logo_field, 'design-image-limits') }}>
+        {{ error_for(logo_field) }}
+        {% if team_design[logo_field] %}
+        <label class="design-remove"><input type="checkbox" name="remove_{{ logo_field }}" value="1"> Eigenes Logo für den {{ title }} entfernen</label>
         {% endif %}
       </div>
+      {% endfor %}
     </section>
   </div>
   <section class="card stack settings-preview">
@@ -98,9 +101,9 @@
         <img class="preview-background" alt="" data-preview-image="background"
              {% if preview_background %}src="{{ preview_background }}"{% else %}hidden{% endif %}
              {% if upload_url %}data-saved-src="{{ upload_url }}"{% endif %}>
-        <img class="preview-logo" alt="" data-preview-image="logo"{% if team_design.logo %}
-             src="{{ url_for('design.asset', filename=team_design.logo) }}" data-saved-src="{{ url_for('design.asset', filename=team_design.logo) }}"
-             {% else %} hidden{% endif %}>
+        {% set logo_src = design_logo_url(mode) %}
+        <img class="preview-logo" alt="" data-preview-image="logo_{{ mode }}" src="{{ logo_src }}"
+             data-saved-src="{{ logo_src }}" data-default-src="{{ url_for('static', filename='logos/default-' ~ mode ~ '.png') }}">
         <p class="preview-brand">Filamentverwaltung</p>
         <div class="preview-search preview-surface" aria-hidden="true">
           <span>Suche</span><span class="preview-control">PLA Plus</span><span class="preview-action">Suchen</span>

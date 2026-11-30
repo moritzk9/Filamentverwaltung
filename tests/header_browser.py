@@ -46,9 +46,12 @@ def check(page, base, width, scheme, large):
     expect(page.locator("html")).to_have_attribute("data-theme", scheme)
     expect(page.locator("html")).to_have_css("font-size", "18px" if large else "16px")
     logo = page.locator("header .design-logo")
-    page.wait_for_function("document.querySelector('header .design-logo')?.naturalWidth > 0")
+    image = logo.locator(f'img[data-logo-mode="{scheme}"]')
+    expect(image).to_be_visible()
+    expect(image).to_have_css("object-fit", "contain")
+    expect(image).to_have_js_property("complete", True)
+    assert image.evaluate("img => img.naturalWidth / img.naturalHeight") == 2
     box = logo.bounding_box()
-    assert abs(box["width"] / box["height"] - 2) < 0.1
     assert box["width"] <= 36
     no_page_overflow(page)
 
@@ -130,9 +133,10 @@ if __name__ == "__main__":
         page = browser.new_page(viewport={"width": 1360, "height": 850})
         login(page, base, password)
         page.goto(base + "/einstellungen")
-        page.locator("#design-logo").set_input_files(
-            {"name": "kopf.png", "mimeType": "image/png", "buffer": logo_png()},
-        )
+        for mode in ("light", "dark"):
+            page.locator(f"#design-logo-{mode}").set_input_files(
+                {"name": "kopf.png", "mimeType": "image/png", "buffer": logo_png()},
+            )
         page.get_by_role("button", name="Speichern", exact=True).click()
         expect(page.get_by_text("Design für das Team gespeichert.")).to_be_visible()
         for large in (False, True):

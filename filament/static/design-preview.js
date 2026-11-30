@@ -1,7 +1,7 @@
 const form = document.querySelector("#design-settings");
 const panels = document.querySelectorAll("[data-preview]");
 const fields = form.elements;
-const imageKinds = ["background", "logo"];
+const imageKinds = ["background", "logo_light", "logo_dark"];
 const imageUrls = new Map();
 const backgroundOptions = form.querySelectorAll('input[name="background_choice"]');
 const uploadOption = form.querySelector('input[name="background_choice"][value="upload"]');
@@ -52,7 +52,7 @@ function previewImages() {
   for (const kind of imageKinds) {
     const remove = fields.namedItem("remove_" + kind)?.checked;
     for (const image of document.querySelectorAll('[data-preview-image="' + kind + '"]')) {
-      let source = remove ? "" : imageUrls.get(kind) || image.dataset.savedSrc;
+      let source = remove ? image.dataset.defaultSrc : imageUrls.get(kind) || image.dataset.savedSrc;
       if (kind === "background" && background !== uploadOption) {
         source = background?.dataset.backgroundSrc;
       }
