@@ -50,21 +50,21 @@ def exercise(client, password):
     token = client.csrf("/varianten/neu")
     detail = client.request("/varianten/neu", 303, {
         "csrf": token, "material": "PLA", "manufacturer": uuid4().hex,
-        "color": "Grün", "diameter": "1,75", "stock": "0", "target": "8",
+        "color": "Grün", "diameter": "1,75", "mass_grams": "1250", "stock": "0", "target": "8",
     })[1]["Location"]
     fulfilled = client.request("/varianten/neu", 303, {
         "csrf": token, "material": "ABS", "manufacturer": uuid4().hex,
-        "color": "Rot", "diameter": "1,75", "stock": "1", "target": "1",
+        "color": "Rot", "diameter": "1,75", "mass_grams": "1250", "stock": "1", "target": "1",
     })[1]["Location"]
 
-    def book(kind, amount, note="", expected=303, **fields):
+    def book(kind, amount, note="", expected=303):
         return client.request(detail + "/buchen", expected, {
-            "csrf": token, "kind": kind, "amount": amount, "note": note, **fields,
+            "csrf": token, "kind": kind, "amount": amount, "note": note,
         })[0]
 
     since = datetime.now(timezone.utc)
     assert 'name="employee_id"' not in client.request(detail)[0]
-    book("receipt", "2", "Lieferung", mass_grams="1250")
+    book("receipt", "2", "Lieferung")
     assert options(client.request("/profil")[0]) == {first: "Moritz", second: "Lena"}
     client.select_employee(second)
     assert "Aktives Profil: Lena" in client.request(detail)[0]
@@ -73,7 +73,7 @@ def exercise(client, password):
     assert len(before) == 2
     assert_movement(before[0], "Verbrauch", "-1", 2, 1, "Lena", since)
     assert "Werkstatt" in before[0]
-    assert_movement(before[1], "Wareneingang", r"\+2 Rollen · 1\.250 g je Rolle", 0, 2, "Moritz", since)
+    assert_movement(before[1], "Wareneingang", r"\+2", 0, 2, "Moritz", since)
     assert "Lieferung" in before[1]
 
     orders = client.request("/bestellbedarf")[0]
@@ -81,7 +81,7 @@ def exercise(client, password):
     assert "CSV exportieren" in orders
     assert "übersteigt" in book("usage", "2", expected=422)
     _, headers = unselected_session.request(detail + "/buchen", 303, {
-        "csrf": unselected_token, "kind": "receipt", "amount": "4", "mass_grams": "1250",
+        "csrf": unselected_token, "kind": "receipt", "amount": "4",
     })
     assert headers["Location"] == "/profil"
     assert history(client.quantities(detail, 1, 8, 7)) == before
@@ -99,7 +99,7 @@ def exercise(client, password):
     assert options(client.request("/profil")[0]) == {second: "Lena"}
 
     _, headers = stale_session.request(detail + "/buchen", 303, {
-        "csrf": stale_token, "kind": "receipt", "amount": "4", "mass_grams": "1250",
+        "csrf": stale_token, "kind": "receipt", "amount": "4",
     })
     assert headers["Location"] == "/profil"
     page, _ = stale_session.request("/profil")

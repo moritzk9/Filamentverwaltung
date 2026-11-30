@@ -25,7 +25,7 @@ def sign_in(base, password):
 def create_variant(client, color, *, material="PLA"):
     fields = {
         "material": material, "manufacturer": "Farbtest", "color": color,
-        "diameter": "1,75", "barcode": uuid4().hex, "stock": "3", "target": "8",
+        "diameter": "1,75", "mass_grams": "1250", "barcode": uuid4().hex, "stock": "3", "target": "8",
     }
     _, headers = client.request("/varianten/neu", 303, {
         **fields, "csrf": client.csrf("/varianten/neu"),
@@ -37,7 +37,7 @@ def seed(client):
     existing = create_variant(client, "Blau")
     detail = existing["detail"]
     client.request(detail + "/buchen", 303, {
-        "kind": "receipt", "amount": "2", "mass_grams": "1250", "note": BOOKING_NOTE, "csrf": client.csrf(detail),
+        "kind": "receipt", "amount": "2", "note": BOOKING_NOTE, "csrf": client.csrf(detail),
     })
     return existing
 

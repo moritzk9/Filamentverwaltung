@@ -123,23 +123,11 @@ def exercise(page, base, password, barcode, profile, width, screenshots):
     page.get_by_role("button", name="Buchen", exact=True).click()
     check_error(page, "#booking-amount", "error-amount", "übersteigt")
     expect(stock).to_have_text(str(previous))
-    kind = page.get_by_label("Buchungsart")
-    mass = page.get_by_label("Gesamtmasse je Rolle (g)")
-    expect(mass).to_be_hidden()
-    kind.select_option("adjustment")
-    expect(mass).to_be_hidden()
-    kind.select_option("receipt")
-    expect(mass).to_be_visible()
+    expect(page.locator(".detail-meta")).to_contain_text("1.250 g")
+    expect(page.locator(".booking-form").get_by_label("Gesamtmasse je Rolle (g)")).to_have_count(0)
+    page.get_by_label("Buchungsart").select_option("receipt")
     page.get_by_label("Menge in Rollen").fill("1")
-    submit = page.get_by_role("button", name="Buchen", exact=True)
-    submit.click()
-    assert "Gesamtmasse je Rolle" in mass.evaluate("(input) => input.validationMessage")
-    expect(stock).to_have_text(str(previous))
-    mass.fill("0")
-    assert "positive ganze Grammzahl" in mass.evaluate("(input) => input.validationMessage")
-    mass.fill("1.250")
-    assert mass.evaluate("(input) => input.checkValidity()")
-    submit.click()
+    page.get_by_role("button", name="Buchen", exact=True).click()
     expect(stock).to_have_text(str(previous + 1))
     expect(page.get_by_role("status")).to_have_text("Bestand gebucht.")
     readable_contrast(page.get_by_role("status"))
@@ -166,6 +154,12 @@ def exercise(page, base, password, barcode, profile, width, screenshots):
     page.get_by_label("Hersteller").fill("Abnahme")
     page.get_by_label("Farbe").fill("Blau")
     page.get_by_label("Durchmesser (mm)").fill("1,75")
+    mass = page.get_by_label("Gesamtmasse je Rolle (g)")
+    assert mass.evaluate("(input) => input.validity.valueMissing")
+    mass.fill("0")
+    assert mass.evaluate("(input) => input.validity.patternMismatch")
+    mass.fill("1.250")
+    assert mass.evaluate("(input) => input.checkValidity()")
     page.get_by_role("button", name="Variante speichern").click()
     check_error(page, "#variant-barcode", "error-barcode", "bereits einer Variante zugeordnet")
 
@@ -186,7 +180,7 @@ if __name__ == "__main__":
     barcode = "000390" + uuid4().hex
     client.request("/varianten/neu", 303, {
         "csrf": client.csrf("/varianten/neu"), "barcode": barcode, "material": "ABS",
-        "manufacturer": "Abnahme", "color": "Designprobe", "diameter": "1,75", "stock": "2",
+        "manufacturer": "Abnahme", "color": "Designprobe", "diameter": "1,75", "mass_grams": "1250", "stock": "2",
         "target": "6",
     })
     with sync_playwright() as playwright:

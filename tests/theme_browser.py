@@ -134,7 +134,7 @@ if __name__ == "__main__":
     _, headers = client.request("/varianten/neu", 303, {
         "csrf": client.csrf("/varianten/neu"), "barcode": "00" + uuid4().hex,
         "material": "ABS", "manufacturer": "Testwerk", "color": "Blau",
-        "diameter": "1,75", "stock": "3", "target": "8",
+        "diameter": "1,75", "mass_grams": "1250", "stock": "3", "target": "8",
     })
 
     with sync_playwright() as playwright:

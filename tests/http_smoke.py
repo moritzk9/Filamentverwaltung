@@ -79,10 +79,19 @@ def exercise(client):
         "diameter": "1,75", "stock": "3", "target": "8",
     }
     client.request("/varianten/neu", 400, dict(fields, csrf=""))
+    missing, _ = client.request("/varianten/neu", 422, fields)
+    assert "Gesamtmasse je Rolle inklusive Spule" in missing
+    for value in ("0", "-10", "1,5", "1.5", "2147483648"):
+        invalid, _ = client.request("/varianten/neu", 422, dict(fields, mass_grams=value))
+        assert "positive ganze Grammzahl" in invalid
+    search_path = "/?" + urlencode({"barcode": barcode})
+    assert "Keine passenden Varianten gefunden." in client.request(search_path)[0]
+    fields["mass_grams"] = "1.250"
     _, headers = client.request("/varianten/neu", 303, fields)
     detail = headers["Location"]
-    client.quantities(detail, 3, 8, 5)
-    search_path = "/?" + urlencode({"barcode": barcode})
+    page = client.quantities(detail, 3, 8, 5)
+    assert "Gesamtmasse je Rolle (g)</dt><dd>1.250 g</dd>" in page
+    assert 'name="mass_grams"' not in page
     search = client.quantities(search_path, 3, 8, 5)
     assert f"<code>{barcode}</code>" in search
     stripped, _ = client.request("/?" + urlencode({"q": barcode[2:]}))
@@ -97,34 +106,33 @@ def exercise(client):
     client.request("/varianten/neu", 422, dict(second_fields, stock="1.5"))
 
     edit = detail + "/bearbeiten"
-    client.request(edit)
+    edit_page, _ = client.request(edit)
+    assert re.search(r'name="mass_grams"[^>]*value="1250"', edit_page)
     client.request(edit, 409, dict(fields, barcode=second_fields["barcode"]))
     client.request(edit, 303, dict(fields, color="Dunkelblau"))
     assert "Dunkelblau" in client.quantities(detail, 3, 8, 5)
 
-    def book(kind, amount, status=303, **fields):
+    def book(kind, amount, status=303):
         return client.request(detail + "/buchen", status, {
-            "csrf": token, "kind": kind, "amount": str(amount), **fields,
+            "csrf": token, "kind": kind, "amount": str(amount),
         })[0]
 
-    book("receipt", 3, mass_grams="1250")
+    book("receipt", 3)
     page = client.quantities(detail, 6, 8, 2)
-    history = re.search(r'<section class="detail-history">(.*?)</section>', page, re.DOTALL)[1]
-    assert "3 Rollen · 1.250 g je Rolle" in history
-    assert "Gesamtmasse je Rolle inklusive Spule" in book("receipt", 3, 422)
-    for value in ("0", "-10", "1,5", "1.5", "2147483648"):
-        assert "positive ganze Grammzahl" in book("receipt", 3, 422, mass_grams=value)
-    page = client.quantities(detail, 6, 8, 2)
-    assert re.search(r'<section class="detail-history">(.*?)</section>', page, re.DOTALL)[1] == history
+    assert re.search(r"Wareneingang</td>\s*<td>\+3</td>", page)
+    assert "Gesamtmasse je Rolle (g)</dt><dd>1.250 g</dd>" in page
     assert "übersteigt den verfügbaren Bestand" in book("usage", 7, 422)
     client.quantities(detail, 6, 8, 2)
     book("usage", 1)
     page = client.quantities(detail, 5, 8, 3)
     assert re.search(r"Verbrauch</td>\s*<td>-1</td>", page)
     book("adjustment", 9)
-    client.quantities(detail, 9, 8, 0)
+    client.request(edit, 422, dict(fields, color="Dunkelblau", mass_grams="0"))
+    assert "1.250 g</dd>" in client.quantities(detail, 9, 8, 0)
+    client.request(edit, 303, dict(fields, color="Dunkelblau", mass_grams="1300"))
+    assert "1.300 g</dd>" in client.quantities(detail, 9, 8, 0)
     print("OK: Anlage, Bearbeitung, Barcode-Treffer mit führenden Nullen, Eindeutigkeit")
-    print("OK: 3 Rollen zu je 1.250 g, ungültige Wareneingänge ohne Änderungen, Verbrauch ohne Grammwert")
+    print("OK: Pflichtmasse 1.250 g an der Variante, ungültige Masse abgewiesen, Masse bearbeitbar, Buchung ohne Grammwert")
     print("OK: Ist 0 und Soll offen, Bedarf 5 → 3, Überentnahme abgewiesen, Verbrauch und Inventur")
     return detail
 
@@ -148,7 +156,7 @@ def main():
     if args.after_recreate:
         detail = args.state_file.read_text().strip()
         page = client.quantities(detail, 9, 8, 0)
-        assert "Dunkelblau" in page and "+4" in page and "3 Rollen · 1.250 g je Rolle" in page
+        assert "Dunkelblau" in page and "+4" in page and "1.300 g</dd>" in page
         print("OK: Variante, Bestände und Buchungsverlauf nach Neuerstellung erhalten")
     else:
         args.state_file.write_text(exercise(client) + "\n")

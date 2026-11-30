@@ -34,6 +34,13 @@
     {{ error_for('diameter') }}
   </div>
   <div class="field">
+    <label for="variant-mass">Gesamtmasse je Rolle (g)</label>
+    <input id="variant-mass" name="mass_grams" inputmode="numeric" pattern="{{ roll_mass_pattern }}"
+           maxlength="13" value="{{ values.get('mass_grams') or '' }}"{% if creating %} required{% endif %}{{ invalid('mass_grams', 'variant-mass-help') }}>
+    <small class="hint" id="variant-mass-help">Masse der vollständigen Rolle inklusive Spule in ganzen Gramm.</small>
+    {{ error_for('mass_grams') }}
+  </div>
+  <div class="field">
     <label for="variant-location">Lagerort (optional)</label>
     <input id="variant-location" name="location" value="{{ values.get('location') or '' }}" maxlength="120"
            placeholder="Schrank 2, Fach B"{{ invalid('location') }}>

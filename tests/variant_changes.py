@@ -31,7 +31,7 @@ def exercise(client):
     barcode = "00" + batch
     fields = {
         "csrf": token, "material": "PLA Plus", "manufacturer": batch,
-        "color": "Blau", "diameter": "1,75", "stock": "3", "target": "8",
+        "color": "Blau", "diameter": "1,75", "mass_grams": "1250", "stock": "3", "target": "8",
     }
 
     def create(**changes):

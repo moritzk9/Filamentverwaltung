@@ -12,6 +12,7 @@
     <div><dt>Hersteller</dt><dd>{{ variant.manufacturer }}</dd></div>
     <div><dt>Lagerort</dt><dd>{{ variant.location or '—' }}</dd></div>
     <div><dt>Durchmesser</dt><dd>{{ variant.diameter|string|replace('.', ',') }} mm</dd></div>
+    <div><dt>Gesamtmasse je Rolle (g)</dt><dd>{% if variant.mass_grams is none %}Nicht hinterlegt{% else %}{{ variant.mass_grams|format_grams }} g{% endif %}</dd></div>
     {% if variant.barcode %}<div><dt>Barcode</dt><dd><code>{{ variant.barcode }}</code></dd></div>{% endif %}
   </dl>
 </div>
@@ -24,7 +25,6 @@
   </table>
 </div>
 {% if not variant.archived %}
-<script src="{{ url_for('static', filename='booking.js') }}" defer></script>
 <section class="card form-card">
   <h2>Bestand buchen</h2>
   <form class="booking-form" method="post" action="{{ url_for('book', variant_id=variant.id) }}">
@@ -38,22 +38,11 @@
       </select>
       {{ error_for('kind') }}
     </div>
-    <div class="booking-quantities">
-      <div class="field">
-        <label for="booking-amount">Menge in Rollen</label>
-        <input id="booking-amount" name="amount" inputmode="numeric" pattern="[0-9]+" maxlength="10"
-               value="{{ booking.get('amount', '') }}" required{{ invalid('amount', 'adjustment-help') }}>
-        {{ error_for('amount') }}
-      </div>
-      {% set receipt = booking.get('kind') not in ['usage', 'adjustment'] %}
-      <div class="field" id="booking-mass-field"{% if not receipt %} hidden{% endif %}>
-        <label for="booking-mass">Gesamtmasse je Rolle (g)</label>
-        <input id="booking-mass" name="mass_grams" inputmode="numeric" pattern="{{ roll_mass_pattern }}"
-               data-max-grams="{{ max_roll_mass_grams }}" value="{{ booking.get('mass_grams', '') }}"
-               {% if receipt %}required{% else %}disabled{% endif %}{{ invalid('mass_grams', 'booking-mass-help') }}>
-        <small class="hint" id="booking-mass-help">Inklusive Spule. Unterschiedliche Massen separat buchen.</small>
-        {{ error_for('mass_grams') }}
-      </div>
+    <div class="field">
+      <label for="booking-amount">Menge in Rollen</label>
+      <input id="booking-amount" name="amount" inputmode="numeric" pattern="[0-9]+" maxlength="10"
+             value="{{ booking.get('amount', '') }}" required{{ invalid('amount', 'adjustment-help') }}>
+      {{ error_for('amount') }}
     </div>
     <button class="booking-submit" type="submit">Buchen</button>
     <div class="field full">
@@ -76,7 +65,7 @@
       <tr class="movement">
         <td><time datetime="{{ movement.booked_at.isoformat() }}Z">{{ movement.booked_at.strftime('%d.%m.%Y, %H:%M:%S') }}</time></td>
         <td>{{ movement_labels[movement.kind] }}</td>
-        <td>{{ '%+d'|format(movement.difference) }}{% if movement.mass_grams is not none %} {{ 'Rolle' if movement.difference == 1 else 'Rollen' }} · {{ '{:,}'.format(movement.mass_grams)|replace(',', '.') }} g je Rolle{% endif %}</td>
+        <td>{{ '%+d'|format(movement.difference) }}{% if movement.mass_grams is not none %} {{ 'Rolle' if movement.difference == 1 else 'Rollen' }} · {{ movement.mass_grams|format_grams }} g je Rolle{% endif %}</td>
         <td>{{ movement.previous_balance }}</td>
         <td>{{ movement.balance }}</td>
         <td>{{ movement.booked_by or 'Keine Angabe' }}</td>

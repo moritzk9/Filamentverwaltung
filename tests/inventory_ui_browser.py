@@ -24,7 +24,7 @@ def create_stock(client, marker):
     for i, (material, color, target) in enumerate(variants):
         _, headers = client.request("/varianten/neu", 303, {
             "csrf": csrf, "material": material, "color": color, "manufacturer": marker,
-            "location": "Schrank 2, Fach B", "diameter": "1,75", "stock": "2", "target": target,
+            "location": "Schrank 2, Fach B", "diameter": "1,75", "mass_grams": "1250", "stock": "2", "target": target,
             "barcode": barcode if i == 0 else "",
         })
         links.append(headers["Location"])
@@ -101,7 +101,6 @@ def check_detail(page, base, link, *, book=False):
     assert positions == sorted(positions)
     if book:
         page.get_by_label("Menge in Rollen").fill("1")
-        page.get_by_label("Gesamtmasse je Rolle (g)").fill("1250")
         page.get_by_role("button", name="Buchen", exact=True).click()
         expect(inventory.locator('[data-quantity="stock"]')).to_have_text("3")
         expect(history.locator("tr.movement").first).to_contain_text("Lena")

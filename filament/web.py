@@ -33,8 +33,8 @@ delete_tokens = URLSafeTimedSerializer(app.secret_key, salt="variant-delete")
 employee_delete_tokens = URLSafeTimedSerializer(app.secret_key, salt="employee-delete")
 MAX_ROLLS = 2_147_483_647
 MAX_ROLL_MASS_GRAMS = 2_147_483_647
-ROLL_MASS_PATTERN = r"(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)"
-VARIANT_COLUMNS = "id, material, manufacturer, color, diameter, barcode, stock, target, location, archived"
+ROLL_MASS_PATTERN = r"(?:[0-9]*[1-9][0-9]*|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)"
+VARIANT_COLUMNS = "id, material, manufacturer, color, diameter, barcode, stock, target, location, archived, mass_grams"
 CODE128_TEXT = re.compile(r"[ -~]+")
 MOVEMENT_LABELS = {
     "opening": "Anfangsbestand",
@@ -78,6 +78,12 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
+app.jinja_env.globals["roll_mass_pattern"] = ROLL_MASS_PATTERN
+
+
+@app.template_filter()
+def format_grams(grams):
+    return f"{grams:,}".replace(",", ".")
 
 
 @app.template_filter()
@@ -244,14 +250,16 @@ def roll_count(value, *, field, empty=None):
     return number
 
 
-def receipt_mass_grams(value):
+def variant_mass_grams(value, *, required):
     value = value.strip()
     if not value:
-        raise FormError("mass_grams", "Bitte gib die Gesamtmasse je Rolle inklusive Spule ein.")
+        if required:
+            raise FormError("mass_grams", "Bitte gib die Gesamtmasse je Rolle inklusive Spule ein.")
+        return None
     digits = value.replace(".", "")
     if len(digits) <= 10 and re.fullmatch(ROLL_MASS_PATTERN, value):
         grams = int(digits)
-        if 0 < grams <= MAX_ROLL_MASS_GRAMS:
+        if grams <= MAX_ROLL_MASS_GRAMS:
             return grams
     raise FormError("mass_grams", "Bitte gib eine positive ganze Grammzahl ein (maximal 2.147.483.647 g).")
 
@@ -282,7 +290,8 @@ def variant_fields(form, creating):
     location = form.get("location", "").strip()
     if len(location.encode("utf-16-le")) > 240:
         raise FormError("location", "Der Lagerort darf bis zu 120 Zeichen enthalten.")
-    values.extend((diameter, barcode or None, target, location or None))
+    mass_grams = variant_mass_grams(form.get("mass_grams", ""), required=creating)
+    values.extend((diameter, barcode or None, target, location or None, mass_grams))
     if creating:
         values.append(roll_count(form.get("stock", ""), field="stock", empty=0))
     return values
@@ -530,8 +539,8 @@ def edit_variant(variant_id=None):
         with transaction() as cursor:
             if creating:
                 variant_id = cursor.execute(
-                    "INSERT dbo.Variant (material, manufacturer, color, diameter, barcode, target, location, stock) "
-                    "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT dbo.Variant (material, manufacturer, color, diameter, barcode, target, location, mass_grams, stock) "
+                    "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     *values,
                 ).fetchone()[0]
                 if values[-1]:
@@ -539,8 +548,8 @@ def edit_variant(variant_id=None):
             else:
                 require_active(get_variant(cursor, variant_id, lock=True))
                 cursor.execute(
-                    "UPDATE dbo.Variant SET material=?, manufacturer=?, color=?, diameter=?, barcode=?, target=?, location=? "
-                    "WHERE id=?",
+                    "UPDATE dbo.Variant SET material=?, manufacturer=?, color=?, diameter=?, barcode=?, target=?, location=?, "
+                    "mass_grams=COALESCE(?, mass_grams) WHERE id=?",
                     *values, variant_id,
                 )
     except FormError as error:
@@ -559,11 +568,11 @@ def edit_variant(variant_id=None):
     return redirect(url_for("detail", variant_id=variant_id), code=303)
 
 
-def log_movement(cursor, variant_id, kind, difference, balance, *, note=None, booked_by=None, mass_grams=None):
+def log_movement(cursor, variant_id, kind, difference, balance, *, note=None, booked_by=None):
     cursor.execute(
-        "INSERT dbo.Movement (variant_id, kind, difference, balance, note, booked_by, mass_grams) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        variant_id, kind, difference, balance, note, booked_by, mass_grams,
+        "INSERT dbo.Movement (variant_id, kind, difference, balance, note, booked_by) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        variant_id, kind, difference, balance, note, booked_by,
     )
 
 
@@ -577,7 +586,6 @@ def detail_page(cursor, variant_id, *, error=None, field_errors=None, status=200
     return render_template(
         "detail.html", variant=variant, movements=movements,
         movement_labels=MOVEMENT_LABELS, error=error, field_errors=field_errors, booking=request.form,
-        roll_mass_pattern=ROLL_MASS_PATTERN, max_roll_mass_grams=MAX_ROLL_MASS_GRAMS,
     ), status
 
 
@@ -692,7 +700,6 @@ def book(variant_id):
             raise FormError("amount", "Bitte gib die Rollenzahl ein.")
         if kind != "adjustment" and amount == 0:
             raise FormError("amount", "Wareneingang und Verbrauch erfordern mindestens eine Rolle.")
-        mass_grams = receipt_mass_grams(request.form.get("mass_grams", "")) if kind == "receipt" else None
         with transaction() as cursor:
             variant = get_variant(cursor, variant_id, lock=True)
             require_active(variant)
@@ -713,7 +720,7 @@ def book(variant_id):
                 raise FormError("amount", f"Der Bestand darf {MAX_ROLLS} Rollen nicht überschreiten.")
             cursor.execute("UPDATE dbo.Variant SET stock = ? WHERE id = ?", balance, variant_id)
             log_movement(cursor, variant_id, kind, balance - variant.stock, balance,
-                         note=note or None, booked_by=employee.display_name, mass_grams=mass_grams)
+                         note=note or None, booked_by=employee.display_name)
     except FormError as error:
         with transaction() as cursor:
             return detail_page(cursor, variant_id, field_errors={error.field: str(error)}, status=422)

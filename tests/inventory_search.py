@@ -14,7 +14,7 @@ def exercise(client):
     suffix = uuid4().hex
     fields = {
         "csrf": token, "material": "ABS", "manufacturer": "Nordwerk " + suffix,
-        "color": "Graublau", "diameter": "1,75", "stock": "0",
+        "color": "Graublau", "diameter": "1,75", "mass_grams": "1250", "stock": "0",
     }
 
     def create(**changes):

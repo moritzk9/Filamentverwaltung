@@ -20,6 +20,10 @@ IF COL_LENGTH(N'dbo.Variant', N'location') IS NULL
 IF COL_LENGTH(N'dbo.Variant', N'archived') IS NULL
     ALTER TABLE dbo.Variant ADD archived bit NOT NULL CONSTRAINT DF_Variant_Archived DEFAULT (0);
 
+IF COL_LENGTH(N'dbo.Variant', N'mass_grams') IS NULL
+    ALTER TABLE dbo.Variant ADD mass_grams int NULL
+        CONSTRAINT CK_Variant_MassGrams CHECK (mass_grams > 0);
+
 IF COLUMNPROPERTY(OBJECT_ID(N'dbo.Variant'), N'barcode', 'AllowsNull') = 0
 BEGIN
     ALTER TABLE dbo.Variant DROP CONSTRAINT UQ_Variant_Barcode;
@@ -108,7 +112,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.TeamCredentials WHERE id = 1)
 GRANT SELECT ON dbo.TeamCredentials TO filament_app;
 GRANT UPDATE (password_hash, session_version) ON dbo.TeamCredentials TO filament_app;
 GRANT SELECT, INSERT ON dbo.Variant TO filament_app;
-EXEC(N'GRANT UPDATE (material, manufacturer, color, diameter, barcode, stock, target, location, archived) ON dbo.Variant TO filament_app;');
+EXEC(N'GRANT UPDATE (material, manufacturer, color, diameter, barcode, stock, target, location, archived, mass_grams) ON dbo.Variant TO filament_app;');
 GRANT SELECT, INSERT ON dbo.Movement TO filament_app;
 GRANT SELECT, INSERT, DELETE ON dbo.Employee TO filament_app;
 GRANT UPDATE (display_name) ON dbo.Employee TO filament_app;
