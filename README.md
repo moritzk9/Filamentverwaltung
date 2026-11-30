@@ -21,6 +21,8 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    python3 configure.py --accept-eula
    ```
 
+   Wenn deine `.env` bereits vorhanden ist, ergänzt `python3 configure.py --fill-app-secrets` die leeren oder fehlenden Felder `TEAM_PASSWORD_HASH` und `APP_SECRET_KEY`. Vorhandene Werte und SQL-Einstellungen bleiben erhalten. Das App-Passwort zu einem neu eingetragenen Hash steht in `.secrets/team-passwort`. Führe den Befehl im Installationsordner vor dem ersten `docker compose pull` aus.
+
 3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
 
    ```bash
