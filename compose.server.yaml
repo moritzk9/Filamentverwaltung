@@ -28,6 +28,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      MSSQL_DATABASE: ${MSSQL_DATABASE:-Filamentverwaltung}
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Datenbank-Admin-Passwort fehlt}
       DB_APP_USER: ${DB_APP_USER:-filament_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
@@ -44,6 +45,7 @@ services:
       init:
         condition: service_completed_successfully
     environment:
+      MSSQL_DATABASE: ${MSSQL_DATABASE:-Filamentverwaltung}
       DB_APP_USER: ${DB_APP_USER:-filament_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
       TEAM_USERNAME: ${TEAM_USERNAME:-team}

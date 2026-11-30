@@ -1,17 +1,24 @@
 import os
 from pathlib import Path
 
-from .db import app_login, connect, transaction
+from .db import app_login, connect, database_name, transaction
 
 
 def main():
+    database = database_name()
+    if database.casefold() in {"master", "model", "msdb", "tempdb"}:
+        raise ValueError("MSSQL_DATABASE muss eine eigene Anwendungsdatenbank bezeichnen.")
+    quoted_database = "[" + database.replace("]", "]]") + "]"
     login = app_login()
     quoted_login = "[" + login.replace("]", "]]") + "]"
     connection = connect("master", admin=True, autocommit=True)
     try:
         cursor = connection.cursor()
         cursor.execute(
-            "IF DB_ID(N'Filamentverwaltung') IS NULL CREATE DATABASE Filamentverwaltung;"
+            "DECLARE @database sysname = ?, @statement nvarchar(max) = ?; "
+            "IF DB_ID(@database) IS NULL EXEC (@statement);",
+            database,
+            f"CREATE DATABASE {quoted_database};",
         )
         password = os.environ["DB_APP_PASSWORD"].replace("'", "''")
         cursor.execute(

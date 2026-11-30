@@ -4,17 +4,23 @@ from contextlib import contextmanager
 
 import pyodbc
 
-DB_NAME = "Filamentverwaltung"
+
+def configured_sql_name(key, default):
+    name = os.environ.get(key) or default
+    if not name.strip() or "\0" in name or len(name.encode("utf-16-le")) > 256:
+        raise ValueError(f"{key} muss einen gültigen SQL-Namen mit höchstens 128 UTF-16-Codeeinheiten enthalten.")
+    return name
 
 
 def app_login():
-    login = os.environ.get("DB_APP_USER") or "filament_app"
-    if not login.strip() or "\0" in login or len(login.encode("utf-16-le")) > 256:
-        raise ValueError("DB_APP_USER muss ein gültiger SQL-Login mit höchstens 128 UTF-16-Codeeinheiten sein.")
-    return login
+    return configured_sql_name("DB_APP_USER", "filament_app")
 
 
-def connect(database=DB_NAME, *, admin=False, autocommit=False):
+def database_name():
+    return configured_sql_name("MSSQL_DATABASE", "Filamentverwaltung")
+
+
+def connect(database=None, *, admin=False, autocommit=False):
     host = os.environ.get("MSSQL_HOST", "db").strip()
     port = os.environ.get("MSSQL_PORT", "1433").strip()
     trust_certificate = os.environ.get("MSSQL_TRUST_SERVER_CERTIFICATE", "yes" if host == "db" else "no").lower()
@@ -29,9 +35,10 @@ def connect(database=DB_NAME, *, admin=False, autocommit=False):
     env_key = "MSSQL_SA_PASSWORD" if admin else "DB_APP_PASSWORD"
     password = os.environ[env_key].replace("}", "}}")
     username = username.replace("}", "}}")
+    database = (database_name() if database is None else database).replace("}", "}}")
     return pyodbc.connect(
         f"DRIVER={{ODBC Driver 18 for SQL Server}};SERVER=tcp:{host},{port};"
-        f"DATABASE={database};UID={{{username}}};PWD={{{password}}};"
+        f"DATABASE={{{database}}};UID={{{username}}};PWD={{{password}}};"
         f"Encrypt=yes;TrustServerCertificate={trust_certificate}",
         autocommit=autocommit,
         timeout=5,

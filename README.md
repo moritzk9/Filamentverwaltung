@@ -60,11 +60,12 @@ Im Installationsordner die lokale `.env` um die folgenden Zeilen ergänzen. Die 
 COMPOSE_FILE=compose.yaml:compose.external.yaml
 MSSQL_HOST=192.168.1.50
 MSSQL_PORT=1433
+MSSQL_DATABASE=Filamentverwaltung
 MSSQL_ADMIN_USER=sa
 MSSQL_TRUST_SERVER_CERTIFICATE=no
 ```
 
-`MSSQL_SA_PASSWORD` auf das SQL-Passwort des unter `MSSQL_ADMIN_USER` angegebenen Kontos setzen. `init` braucht für die Einrichtung und Migration die passenden Rechte auf dem externen Server und der Datenbank `Filamentverwaltung`. Für den SQL-Login der App den Benutzernamen unter `DB_APP_USER` und das Passwort unter `DB_APP_PASSWORD` eintragen. Standardmäßig heißt der Login `filament_app`. Existiert der Login bereits, muss das konfigurierte Passwort dazu passen. TCP/IP und der gewählte Port müssen vom Docker-Host aus erreichbar sein. Bei Zertifikatsprüfung muss das Zertifikat für die eingetragene Adresse gültig und im Container vertrauenswürdig sein. Für ein bewusst akzeptiertes selbstsigniertes Testzertifikat lässt sich `MSSQL_TRUST_SERVER_CERTIFICATE=yes` setzen. Die Verbindung bleibt dabei verschlüsselt. [Microsoft ODBC-Verbindung und Zertifikatsprüfung](https://learn.microsoft.com/en-us/sql/connect/odbc/linux-mac/connection-string-keywords-and-data-source-names-dsns)
+`MSSQL_SA_PASSWORD` auf das SQL-Passwort des unter `MSSQL_ADMIN_USER` angegebenen Kontos setzen. Den Namen der vorhandenen Datenbank unter `MSSQL_DATABASE` eintragen. Standardmäßig heißt die Datenbank `Filamentverwaltung`. `init` braucht die passenden Rechte, um die konfigurierte Datenbank bei Bedarf anzulegen und ihr Schema einzurichten oder zu migrieren. Für den SQL-Login der App den Benutzernamen unter `DB_APP_USER` und das Passwort unter `DB_APP_PASSWORD` eintragen. Standardmäßig heißt der Login `filament_app`. Existiert der Login bereits, muss das konfigurierte Passwort dazu passen. TCP/IP und der gewählte Port müssen vom Docker-Host aus erreichbar sein. Bei Zertifikatsprüfung muss das Zertifikat für die eingetragene Adresse gültig und im Container vertrauenswürdig sein. Für ein bewusst akzeptiertes selbstsigniertes Testzertifikat lässt sich `MSSQL_TRUST_SERVER_CERTIFICATE=yes` setzen. Die Verbindung bleibt dabei verschlüsselt. [Microsoft ODBC-Verbindung und Zertifikatsprüfung](https://learn.microsoft.com/en-us/sql/connect/odbc/linux-mac/connection-string-keywords-and-data-source-names-dsns)
 
 Bei der Erstinstallation aus dem Release-Archiv `docker compose pull app init` und `docker compose up -d --no-build --wait` ausführen. Für einen lokalen Build aus dem Quellrepository `docker compose up -d --build --wait` verwenden. Ein neuer externer Server übernimmt vorhandene Daten aus dem lokalen SQL-Volume durch eine gesicherte und geprüfte Wiederherstellung der Datenbank vor dem Wechsel. Die Uploads liegen weiterhin im App-Volume `design_assets`. Bei einem Wechsel eines bisher lokalen Stacks dessen Datenbankdienst nach der Sicherung mit der bisherigen Compose-Konfiguration stoppen. Sicherung und Wartung des externen SQL Servers werden auf diesem Server durchgeführt.
 
@@ -123,14 +124,16 @@ Für eine native Vollsicherung SQL Server den Dump schreiben lassen, prüfen und
 umask 077
 mkdir -p backups
 backup="filament-$(date -u +%Y%m%dT%H%M%SZ).bak"
+database=$(docker compose config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["init"]["environment"]["MSSQL_DATABASE"])') &&
 docker compose exec -T db sh -c '
   path="/var/opt/mssql/data/$1"
   quote=$(printf "\047")
   export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
-  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "
-    BACKUP DATABASE [Filamentverwaltung] TO DISK = N${quote}${path}${quote} WITH COPY_ONLY, CHECKSUM;
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -d "$2" -U sa -C -b -Q "
+    DECLARE @database sysname = DB_NAME();
+    BACKUP DATABASE @database TO DISK = N${quote}${path}${quote} WITH COPY_ONLY, CHECKSUM;
     RESTORE VERIFYONLY FROM DISK = N${quote}${path}${quote} WITH CHECKSUM;"
-' sh "$backup" &&
+' sh "$backup" "$database" &&
 docker compose exec -T db cat "/var/opt/mssql/data/$backup" > "backups/$backup" &&
 chmod 600 "backups/$backup" &&
 docker compose exec -T db rm -- "/var/opt/mssql/data/$backup"
