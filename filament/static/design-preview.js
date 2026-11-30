@@ -1,10 +1,10 @@
 const form = document.querySelector("#design-settings");
 const panels = document.querySelectorAll("[data-preview]");
 const fields = form.elements;
-const imageKinds = ["background", "logo_light", "logo_dark"];
+const imageKinds = ["background_light", "background_dark", "logo_light", "logo_dark"];
 const imageUrls = new Map();
-const backgroundOptions = form.querySelectorAll('input[name="background_choice"]');
-const uploadOption = form.querySelector('input[name="background_choice"][value="upload"]');
+const galleries = new Map(Array.from(form.querySelectorAll("[data-background-gallery]"),
+  gallery => [gallery.dataset.backgroundGallery, gallery]));
 
 function luminance(hex) {
   const rgb = [1, 3, 5].map(start => {
@@ -48,18 +48,17 @@ function previewColors() {
 }
 
 function previewImages() {
-  const background = form.querySelector('input[name="background_choice"]:checked');
-  for (const kind of imageKinds) {
+  for (const image of form.querySelectorAll("[data-preview-image]")) {
+    const kind = image.dataset.previewImage;
+    const background = galleries.get(kind)?.querySelector('input[type="radio"]:checked');
     const remove = fields.namedItem("remove_" + kind)?.checked;
-    for (const image of document.querySelectorAll('[data-preview-image="' + kind + '"]')) {
-      let source = remove ? image.dataset.defaultSrc : imageUrls.get(kind) || image.dataset.savedSrc;
-      if (kind === "background" && background !== uploadOption) {
-        source = background?.dataset.backgroundSrc;
-      }
-      if (source && image.getAttribute("src") !== source) image.src = source;
-      if (!source) image.removeAttribute("src");
-      image.hidden = !source;
+    let source = remove ? image.dataset.defaultSrc : imageUrls.get(kind) || image.dataset.savedSrc;
+    if (background && background.value !== "upload") {
+      source = background.dataset.backgroundSrc;
     }
+    if (source && image.getAttribute("src") !== source) image.src = source;
+    if (!source) image.removeAttribute("src");
+    image.hidden = !source;
   }
 }
 
@@ -68,22 +67,25 @@ function clearImageUrl(kind) {
   imageUrls.delete(kind);
 }
 
-for (const option of backgroundOptions) {
-  option.addEventListener("change", () => {
-    if (option !== uploadOption) {
-      fields.background.value = "";
-      clearImageUrl("background");
-    }
-    previewImages();
-  });
+for (const [kind, gallery] of galleries) {
+  for (const option of gallery.querySelectorAll('input[type="radio"]')) {
+    option.addEventListener("change", () => {
+      if (option.value !== "upload") {
+        fields[kind].value = "";
+        clearImageUrl(kind);
+      }
+      previewImages();
+    });
+  }
 }
 
 for (const kind of imageKinds) {
+  const uploadOption = galleries.get(kind)?.querySelector('input[value="upload"]');
   fields[kind].addEventListener("change", () => {
     clearImageUrl(kind);
     const file = fields[kind].files[0];
     if (file) {
-      if (kind === "background") uploadOption.checked = true;
+      if (uploadOption) uploadOption.checked = true;
       const remove = fields.namedItem("remove_" + kind);
       if (remove) remove.checked = false;
       if (["image/png", "image/jpeg", "image/webp"].includes(file.type) && file.size <= 5 * 1024 * 1024) {

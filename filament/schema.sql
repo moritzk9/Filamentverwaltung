@@ -99,11 +99,17 @@ BEGIN
     EXEC(N'UPDATE dbo.TeamDesign SET logo_dark = logo WHERE logo IS NOT NULL;');
 END;
 
+IF COL_LENGTH(N'dbo.TeamDesign', N'background_dark') IS NULL
+BEGIN
+    ALTER TABLE dbo.TeamDesign ADD background_dark varchar(37) NULL;
+    EXEC(N'UPDATE dbo.TeamDesign SET background_dark = background WHERE background IS NOT NULL;');
+END;
+
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamDesign WHERE id = 1)
     INSERT dbo.TeamDesign (id) VALUES (1);
 
 GRANT SELECT ON dbo.TeamDesign TO filament_app;
-EXEC(N'GRANT UPDATE (settings, background, logo, logo_dark) ON dbo.TeamDesign TO filament_app;');
+EXEC(N'GRANT UPDATE (settings, background, background_dark, logo, logo_dark) ON dbo.TeamDesign TO filament_app;');
 
 IF OBJECT_ID(N'dbo.TeamCredentials', N'U') IS NULL
     CREATE TABLE dbo.TeamCredentials (

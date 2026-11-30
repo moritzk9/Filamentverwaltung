@@ -39,41 +39,52 @@
     </section>
     <section class="card stack">
       <h2>Hintergrundbild</h2>
-      <fieldset class="background-gallery"{{ invalid('background_choice') }}>
-        <legend>Hintergrund auswählen</legend>
+      {% for mode, title in [('light', 'Hellmodus'), ('dark', 'Dunkelmodus')] %}
+      {% set key = 'background_' ~ mode %}
+      {% set choice_field = key ~ '_choice' %}
+      {% set view = background_views[mode] %}
+      <fieldset class="background-gallery" data-background-gallery="{{ key }}"{{ invalid(choice_field) }}>
+        <legend>{{ title }}</legend>
         <div class="background-selection">
-          <img alt="Vorschau des ausgewählten Hintergrundbilds" data-preview-image="background"
-               {% if preview_background %}src="{{ preview_background }}"{% else %}hidden{% endif %}
-               {% if upload_url %}data-saved-src="{{ upload_url }}"{% endif %}>
+          <img alt="Vorschau des ausgewählten Hintergrundbilds" data-preview-image="{{ key }}"
+               {% if view.preview_url %}src="{{ view.preview_url }}"{% else %}hidden{% endif %}
+               {% if view.upload_url %}data-saved-src="{{ view.upload_url }}"{% endif %}>
         </div>
         <div class="background-options">
           {% for image_id, label in backgrounds.items() %}
           <label class="background-option">
             <img src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '-thumb.webp') }}"
                  alt="" width="320" height="180" loading="lazy">
-            <span><input type="radio" name="background_choice" value="{{ image_id }}"
+            <span><input type="radio" name="{{ choice_field }}" value="{{ image_id }}"
                          data-background-src="{{ url_for('static', filename='backgrounds/' ~ image_id ~ '.webp') }}"
-                         {% if background_choice == image_id %}checked{% endif %}> {{ label }}</span>
+                         {% if view.choice == image_id %}checked{% endif %}> {{ label }}</span>
           </label>
           {% endfor %}
         </div>
         <div class="background-controls">
           <label class="design-remove">
-            <input type="radio" name="background_choice" value="none"{% if background_choice == 'none' %} checked{% endif %}>
+            <input type="radio" name="{{ choice_field }}" value="default"
+                   data-background-src="{{ url_for('static', filename='backgrounds/default-' ~ mode ~ '.webp') }}"
+                   {% if view.choice == 'default' %}checked{% endif %}>
+            Standardbild
+          </label>
+          <label class="design-remove">
+            <input type="radio" name="{{ choice_field }}" value="none"{% if view.choice == 'none' %} checked{% endif %}>
             Kein Hintergrundbild
           </label>
           <label class="design-remove">
-            <input type="radio" name="background_choice" value="upload"{% if background_choice == 'upload' %} checked{% endif %}>
+            <input type="radio" name="{{ choice_field }}" value="upload"{% if view.choice == 'upload' %} checked{% endif %}>
             Eigenes Bild
           </label>
         </div>
-        {{ error_for('background_choice') }}
+        {{ error_for(choice_field) }}
         <div class="field">
-          <label for="design-background">Eigenes Hintergrundbild hochladen</label>
-          <input type="file" id="design-background" name="background" accept="image/png,image/jpeg,image/webp"{{ invalid('background', 'design-image-limits') }}>
-          {{ error_for('background') }}
+          <label for="design-background-{{ mode }}">Eigenes Hintergrundbild für den {{ title }} hochladen</label>
+          <input type="file" id="design-background-{{ mode }}" name="{{ key }}" accept="image/png,image/jpeg,image/webp"{{ invalid(key, 'design-image-limits') }}>
+          {{ error_for(key) }}
         </div>
       </fieldset>
+      {% endfor %}
       <p class="hint" id="design-image-limits">PNG, JPEG oder WebP. Je Bild bis 5 MiB, 4096 Pixel pro Seite und 12 Megapixel.</p>
     </section>
     <section class="card stack">
@@ -95,12 +106,13 @@
     <h2>Vorschau</h2>
     <p class="hint">Beispieldaten</p>
     {% for mode, title in modes.items() %}
+    {% set view = background_views[mode] %}
     <div class="preview-mode" data-preview="{{ mode }}">
       <h3>{{ title }}</h3>
       <div class="preview-canvas">
-        <img class="preview-background" alt="" data-preview-image="background"
-             {% if preview_background %}src="{{ preview_background }}"{% else %}hidden{% endif %}
-             {% if upload_url %}data-saved-src="{{ upload_url }}"{% endif %}>
+        <img class="preview-background" alt="" data-preview-image="background_{{ mode }}"
+             {% if view.preview_url %}src="{{ view.preview_url }}"{% else %}hidden{% endif %}
+             {% if view.upload_url %}data-saved-src="{{ view.upload_url }}"{% endif %}>
         {% set logo_src = design_logo_url(mode) %}
         <img class="preview-logo" alt="" data-preview-image="logo_{{ mode }}" src="{{ logo_src }}"
              data-saved-src="{{ logo_src }}" data-default-src="{{ url_for('static', filename='logos/default-' ~ mode ~ '.png') }}">

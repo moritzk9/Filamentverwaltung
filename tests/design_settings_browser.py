@@ -56,13 +56,15 @@ def assert_assets(page):
     logo_urls = [logos.locator(f'img[data-logo-mode="{mode}"]').get_attribute("src") for mode in ("light", "dark")]
     expect(logos.locator("img:visible")).to_have_count(1)
     assert logo_urls[0] != logo_urls[1]
+    backgrounds = page.locator("link[rel=preload][as=image]").evaluate_all("links => links.map(link => link.href)")
+    assert len(backgrounds) == 2 and all("/design-bilder/" in url for url in backgrounds)
+    active = 0 if page.locator("html").get_attribute("data-theme") == "light" else 1
     background = page.locator("body").evaluate("el => getComputedStyle(el, '::before').backgroundImage")
-    assert "/design-bilder/" in background
-    background_url = background.split('"')[1]
-    for variant in (*logo_urls, background_url):
+    assert background == f'url("{backgrounds[active]}")'
+    for variant in (*logo_urls, *backgrounds):
         response = page.request.get(variant)
         assert response.ok and response.headers["content-type"] == "image/webp"
-    return (*logo_urls, background_url)
+    return (*logo_urls, *backgrounds)
 
 
 def assert_team_design(page, mode):
@@ -117,7 +119,8 @@ def save_first(browser, base, password, state):
     first.get_by_label("Schriftgröße").select_option("large")
     logo_input.set_input_files(image_file("logo.png", "PNG"))
     first.locator("#design-logo-dark").set_input_files(image_file("dunkel.png", "PNG", size=(40, 80)))
-    first.locator("#design-background").set_input_files(image_file("wand.jpg", "JPEG"))
+    for mode in ("light", "dark"):
+        first.locator(f"#design-background-{mode}").set_input_files(image_file(f"wand-{mode}.jpg", "JPEG"))
     expect(first.locator('[data-preview="light"] .preview-logo')).to_have_attribute("src", re.compile("^blob:"))
     expect(first.locator('[data-preview="dark"] .preview-logo')).to_have_attribute("src", re.compile("^blob:"))
     expect(first.locator('[data-preview="dark"] .preview-background')).to_have_attribute("src", re.compile("^blob:"))
@@ -153,7 +156,7 @@ def finish(browser, base, state):
     expect(second.locator(".auth-card .design-logo")).to_be_visible()
     print("OK: Farben, Schrift, Logo und Hintergrund nach Neuerstellen des App-Containers")
 
-    for key in ("background", "logo-light", "logo-dark"):
+    for key in ("background-light", "background-dark", "logo-light", "logo-dark"):
         first.locator("#design-" + key).set_input_files(image_file(key + ".webp", "WEBP", color=(230, 80, 60)))
     first.get_by_role("button", name="Speichern", exact=True).click()
     new_assets = assert_team_design(first, "light")
@@ -173,7 +176,8 @@ def finish(browser, base, state):
     expect(first.locator('.brand img[data-logo-mode="dark"]')).to_have_attribute("src", new_assets[1])
     assert first.request.get(new_assets[0]).status == 404
     assert first.request.get(new_assets[1]).ok
-    first.get_by_role("radio", name="Kein Hintergrundbild").check()
+    for radio in first.get_by_role("radio", name="Kein Hintergrundbild", exact=True).all():
+        radio.check()
     first.locator('input[name="remove_logo_dark"]').check()
     first.get_by_role("button", name="Speichern", exact=True).click()
     expect(first.locator('.brand img[data-logo-mode="dark"]')).to_have_attribute("src", "/static/logos/default-dark.png")

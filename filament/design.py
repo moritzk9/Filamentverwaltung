@@ -31,7 +31,8 @@ FONTS = {
 }
 SIZES = {"small": ("Klein", "93.75%"), "normal": ("Standard", "100%"), "large": ("Groß", "112.5%")}
 LOGO_FIELDS = ("logo_light", "logo_dark")
-ASSETS = ("background", *LOGO_FIELDS)
+BACKGROUND_FIELDS = ("background_light", "background_dark")
+ASSETS = (*BACKGROUND_FIELDS, *LOGO_FIELDS)
 DESIGN_UPLOAD_LIMIT = len(ASSETS) * UPLOAD_BYTES + 64 * 1024
 BACKGROUNDS = {
     "desktop": "Desktop",
@@ -55,7 +56,8 @@ class StaleDesign(DesignError):
 def select_design(cursor, *, lock=False):
     hint = " WITH (UPDLOCK, HOLDLOCK)" if lock else ""
     return cursor.execute(
-        f"SELECT settings, background, logo AS logo_light, logo_dark, revision FROM dbo.TeamDesign{hint} WHERE id = 1"
+        "SELECT settings, background AS background_light, background_dark, logo AS logo_light, logo_dark, revision "
+        f"FROM dbo.TeamDesign{hint} WHERE id = 1"
     ).fetchone()
 
 
@@ -74,12 +76,19 @@ def design_logo_url(mode):
     return url_for("static", filename=f"logos/default-{mode}.png")
 
 
-def background_url(name):
+def background_url(mode, name):
+    if name is None:
+        return url_for("static", filename=f"backgrounds/default-{mode}.webp")
     if name in BACKGROUNDS:
         return url_for("static", filename=f"backgrounds/{name}.webp")
     if name and ASSET_NAME.fullmatch(name):
         return url_for("design.asset", filename=name)
     return None
+
+
+@design.app_template_global()
+def design_background_url(mode):
+    return background_url(mode, getattr(get_design(), f"background_{mode}"))
 
 
 def settings_values(form):
@@ -161,8 +170,9 @@ def save_design(settings, changes):
                         output.write(content)
                 names[key] = name
             cursor.execute(
-                "UPDATE dbo.TeamDesign SET settings = ?, background = ?, logo = ?, logo_dark = ? WHERE id = 1",
-                json.dumps(settings), names["background"], names["logo_light"], names["logo_dark"],
+                "UPDATE dbo.TeamDesign SET settings = ?, background = ?, background_dark = ?, logo = ?, logo_dark = ? "
+                "WHERE id = 1",
+                json.dumps(settings), *(names[key] for key in ASSETS),
             )
     except Exception as error:
         for name in staged:
@@ -176,23 +186,24 @@ def save_design(settings, changes):
 
 
 def settings_page(*, values=None, error=None, field_errors=None, password_errors=None,
-                  background_choice=None, status=200):
+                  background_choices=None, status=200):
     current = get_design()
     saved = json.loads(current.settings)
-    saved_upload = current.background and ASSET_NAME.fullmatch(current.background)
-    if background_choice is None:
-        background_choice = current.background if current.background in BACKGROUNDS else (
-            "upload" if saved_upload else "none"
-        )
-    upload_url = background_url(current.background) if saved_upload else None
-    preview_background = upload_url if background_choice == "upload" else background_url(background_choice)
+    background_views = {}
+    for mode in MODES:
+        name = getattr(current, f"background_{mode}")
+        upload_url = background_url(mode, name) if name and ASSET_NAME.fullmatch(name) else None
+        saved_choice = "upload" if upload_url else name or "default"
+        choice = (background_choices or {}).get(mode, saved_choice)
+        preview_name = None if choice == "default" else choice
+        preview_url = upload_url if choice == "upload" else background_url(mode, preview_name)
+        background_views[mode] = {"choice": choice, "upload_url": upload_url, "preview_url": preview_url}
     return render_template(
         "design_settings.html", values=values or saved, revision=bytes(current.revision).hex(),
         modes=MODES, colors=COLORS, defaults=DEFAULT_PALETTES, fonts=FONTS, sizes=SIZES,
         saved_size=SIZES[saved.get("size", "normal")][1],
         error=error, field_errors=field_errors, password_errors=password_errors,
-        backgrounds=BACKGROUNDS, background_choice=background_choice,
-        upload_url=upload_url, preview_background=preview_background,
+        backgrounds=BACKGROUNDS, background_views=background_views,
     ), status
 
 
@@ -208,33 +219,36 @@ def settings():
 
     changes = {}
     errors = {}
-    choice = request.form.get("background_choice")
+    choices = {}
     current = get_design()
-    if choice == "none" or choice in BACKGROUNDS:
-        selected = None if choice == "none" else choice
-        if selected != current.background:
-            changes["background"] = selected
-    elif choice != "upload":
-        errors["background_choice"] = "Wähle einen Hintergrund aus der Galerie oder lade ein eigenes Bild hoch."
-        choice = None
 
     for key in ASSETS:
-        if key == "background" and choice != "upload":
-            continue
+        is_logo = key in LOGO_FIELDS
+        saved = getattr(current, key)
+        if not is_logo:
+            choice_field = f"{key}_choice"
+            choice = request.form.get(choice_field)
+            if choice not in ("default", "none", "upload") and choice not in BACKGROUNDS:
+                errors[choice_field] = "Bitte wähle ein Hintergrundbild oder „Kein Hintergrundbild“."
+                continue
+            choices[key.removeprefix("background_")] = choice
+            if choice != "upload":
+                changes[key] = None if choice == "default" else choice
+                continue
         upload = request.files.get(key)
-        if key in LOGO_FIELDS and request.form.get(f"remove_{key}"):
+        if is_logo and request.form.get(f"remove_{key}"):
             changes[key] = None
         elif upload and upload.filename:
             try:
-                changes[key] = decode_image(upload, logo=key in LOGO_FIELDS)
+                changes[key] = decode_image(upload, logo=is_logo)
             except DesignError as error:
                 errors[key] = str(error)
-        elif key == "background" and not (current.background and ASSET_NAME.fullmatch(current.background)):
+        elif not is_logo and not (saved and ASSET_NAME.fullmatch(saved)):
             errors[key] = "Wähle eine Bilddatei für den eigenen Hintergrund."
     if errors:
         return settings_page(
             values=values, error="Das Design wurde nicht gespeichert. Bitte wähle etwaige Bilddateien erneut aus.",
-            field_errors=errors, background_choice=choice, status=422,
+            field_errors=errors, background_choices=choices, status=422,
         )
 
     try:
@@ -242,7 +256,7 @@ def settings():
     except StaleDesign as error:
         return settings_page(error=str(error), status=409)
     except DesignError as error:
-        return settings_page(values=values, error=str(error), background_choice=choice, status=422)
+        return settings_page(values=values, error=str(error), background_choices=choices, status=422)
 
     flash("Design für das Team gespeichert.", "success")
     return redirect(url_for("design.settings"), code=303)
@@ -288,9 +302,10 @@ def styles():
         declarations.append(f"--design-family: {FONTS[settings['font']][1]}")
     if settings.get("size") in SIZES:
         declarations.append(f"--design-size: {SIZES[settings['size']][1]}")
-    url = background_url(current.background)
-    if url:
-        declarations.append(f'--design-background: url("{url}")')
+    for mode in MODES:
+        url = background_url(mode, getattr(current, f"background_{mode}"))
+        if url:
+            declarations.append(f'--design-background-{mode}: url("{url}")')
     return Response(":root {" + ";".join(declarations) + ";}", mimetype="text/css")
 
 
@@ -299,6 +314,6 @@ def asset(filename):
     if not ASSET_NAME.fullmatch(filename):
         abort(404)
     current = get_design()
-    if filename not in (current.logo_light, current.logo_dark, current.background):
+    if filename not in (getattr(current, key) for key in ASSETS):
         abort(404)
     return send_from_directory(ASSET_ROOT, filename, mimetype="image/webp")

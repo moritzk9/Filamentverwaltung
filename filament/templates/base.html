@@ -1,4 +1,5 @@
 <!doctype html>
+{% set background_urls = (design_background_url('light'), design_background_url('dark')) %}
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -8,9 +9,12 @@
   <title>{% block title %}Filamentverwaltung{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('design.styles') }}">
+  {% for background_url in background_urls|unique if background_url %}
+  <link rel="preload" as="image" href="{{ background_url }}">
+  {% endfor %}
   <script src="{{ url_for('static', filename='header.js') }}" defer></script>
 </head>
-<body{% if team_design.background %} class="has-design-background"{% endif %}>
+<body{% if background_urls[0] or background_urls[1] %} class="has-design-background"{% endif %}>
   <header>
     <div class="header-bar">
       <a class="brand" href="{{ url_for('index') }}">{% include "_design_logo.html" %}<span class="brand-name">Filamentverwaltung</span></a>

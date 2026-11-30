@@ -6,6 +6,7 @@
   line-height: 1.5;
   color: var(--text);
   background: var(--page);
+  --design-background: var(--design-background-light, none);
   --page: light-dark(#f3f5f8, #17191d);
   --text: light-dark(#19212e, #edf1f8);
   --surface: light-dark(#fff, #22262e);
@@ -44,7 +45,10 @@
 }
 
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --design-background: var(--design-background-dark, none);
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; overflow-wrap: anywhere; }
