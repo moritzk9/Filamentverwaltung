@@ -5,7 +5,13 @@ from contextlib import contextmanager
 import pyodbc
 
 DB_NAME = "Filamentverwaltung"
-APP_LOGIN = "filament_app"
+
+
+def app_login():
+    login = os.environ.get("DB_APP_USER") or "filament_app"
+    if not login.strip() or "\0" in login or len(login.encode("utf-16-le")) > 256:
+        raise ValueError("DB_APP_USER muss ein gültiger SQL-Login mit höchstens 128 UTF-16-Codeeinheiten sein.")
+    return login
 
 
 def connect(database=DB_NAME, *, admin=False, autocommit=False):
@@ -19,7 +25,7 @@ def connect(database=DB_NAME, *, admin=False, autocommit=False):
     if trust_certificate not in ("yes", "no"):
         raise ValueError("MSSQL_TRUST_SERVER_CERTIFICATE muss yes oder no sein.")
 
-    username = os.environ.get("MSSQL_ADMIN_USER", "sa") if admin else APP_LOGIN
+    username = os.environ.get("MSSQL_ADMIN_USER", "sa") if admin else app_login()
     env_key = "MSSQL_SA_PASSWORD" if admin else "DB_APP_PASSWORD"
     password = os.environ[env_key].replace("}", "}}")
     username = username.replace("}", "}}")

@@ -2,6 +2,23 @@ SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET ARITHABORT ON;
 
+DECLARE @app_login sysname = ?;
+DECLARE @app_sid varbinary(85) = SUSER_SID(@app_login);
+DECLARE @app_user sysname = (
+    SELECT name FROM sys.database_principals
+    WHERE sid = @app_sid AND type = 'S' AND principal_id > 4
+);
+IF @app_user IS NULL
+BEGIN
+    SET @app_user = @app_login;
+    IF USER_ID(@app_user) IS NOT NULL
+        THROW 51000, 'Der App-Datenbankbenutzer ist einem anderen SQL-Login zugeordnet.', 1;
+    DECLARE @create_user nvarchar(600) = N'CREATE USER ' + QUOTENAME(@app_user)
+        + N' FOR LOGIN ' + QUOTENAME(@app_login) + N';';
+    EXEC (@create_user);
+END;
+DECLARE @quoted_app_user nvarchar(258) = QUOTENAME(@app_user);
+
 IF OBJECT_ID(N'dbo.Variant', N'U') IS NULL
     CREATE TABLE dbo.Variant (
         id int IDENTITY PRIMARY KEY,
@@ -81,9 +98,6 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM dbo.Movement WHERE variant_id = @variant_id);
 END');
 
-IF USER_ID(N'filament_app') IS NULL
-    CREATE USER filament_app FOR LOGIN filament_app;
-
 IF OBJECT_ID(N'dbo.TeamDesign', N'U') IS NULL
     CREATE TABLE dbo.TeamDesign (
         id tinyint NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -116,9 +130,6 @@ EXEC(N'
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamDesign WHERE id = 1)
     INSERT dbo.TeamDesign (id) VALUES (1);
 
-GRANT SELECT ON dbo.TeamDesign TO filament_app;
-EXEC(N'GRANT UPDATE (settings, background, background_dark, logo, logo_dark) ON dbo.TeamDesign TO filament_app;');
-
 IF OBJECT_ID(N'dbo.TeamCredentials', N'U') IS NULL
     CREATE TABLE dbo.TeamCredentials (
         id tinyint NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -129,11 +140,14 @@ IF OBJECT_ID(N'dbo.TeamCredentials', N'U') IS NULL
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamCredentials WHERE id = 1)
     INSERT dbo.TeamCredentials (id) VALUES (1);
 
-GRANT SELECT ON dbo.TeamCredentials TO filament_app;
-GRANT UPDATE (password_hash, session_version) ON dbo.TeamCredentials TO filament_app;
-GRANT SELECT, INSERT ON dbo.Variant TO filament_app;
-EXEC(N'GRANT UPDATE (material, manufacturer, color, diameter, barcode, stock, target, location, archived, mass_grams) ON dbo.Variant TO filament_app;');
-GRANT SELECT, INSERT ON dbo.Movement TO filament_app;
-GRANT SELECT, INSERT, DELETE ON dbo.Employee TO filament_app;
-GRANT UPDATE (display_name) ON dbo.Employee TO filament_app;
-GRANT EXECUTE ON dbo.DeleteVariant TO filament_app;
+EXEC(N'GRANT SELECT ON dbo.TeamDesign TO ' + @quoted_app_user + N';
+    GRANT UPDATE (settings, background, background_dark, logo, logo_dark) ON dbo.TeamDesign TO ' + @quoted_app_user + N';
+    GRANT SELECT ON dbo.TeamCredentials TO ' + @quoted_app_user + N';
+    GRANT UPDATE (password_hash, session_version) ON dbo.TeamCredentials TO ' + @quoted_app_user + N';
+    GRANT SELECT, INSERT ON dbo.Variant TO ' + @quoted_app_user + N';
+    GRANT UPDATE (material, manufacturer, color, diameter, barcode, stock, target, location, archived, mass_grams)
+        ON dbo.Variant TO ' + @quoted_app_user + N';
+    GRANT SELECT, INSERT ON dbo.Movement TO ' + @quoted_app_user + N';
+    GRANT SELECT, INSERT, DELETE ON dbo.Employee TO ' + @quoted_app_user + N';
+    GRANT UPDATE (display_name) ON dbo.Employee TO ' + @quoted_app_user + N';
+    GRANT EXECUTE ON dbo.DeleteVariant TO ' + @quoted_app_user + N';');

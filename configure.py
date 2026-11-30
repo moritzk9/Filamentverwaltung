@@ -42,6 +42,7 @@ def main():
         write_private(env_path, (
             f"ACCEPT_EULA={eula}\n"
             f"MSSQL_SA_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
+            "DB_APP_USER=filament_app\n"
             f"DB_APP_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
             f"TEAM_PASSWORD_HASH='scrypt:32768:8:1${salt}${digest}'\n"
             f"APP_SECRET_KEY={secrets.token_hex(32)}\n"
