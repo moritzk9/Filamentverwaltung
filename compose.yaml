@@ -45,6 +45,7 @@ services:
         condition: service_completed_successfully
     environment:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
+      TEAM_USERNAME: ${TEAM_USERNAME:-team}
       TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:?Team-Passworthash fehlt}
       APP_SECRET_KEY: ${APP_SECRET_KEY:?Flask-Schlüssel fehlt}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}

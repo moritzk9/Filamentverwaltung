@@ -38,7 +38,7 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 moritz@SERVER
    ```
 
-   Der App-Benutzername lautet `team`. Das erzeugte Passwort steht in `.secrets/team-passwort`. Nach Übernahme in den Passwortmanager kann die Passwortdatei entfernt werden. Einen anderen Webport bei der Einrichtung mit `--port` oder später mit `APP_PORT` in `.env` setzen. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
+   Der App-Benutzername lautet standardmäßig `team`. Ein anderer Name lässt sich mit `TEAM_USERNAME` in `.env` setzen und wird nach Neuerstellung des App-Containers wirksam. Das erzeugte Passwort steht in `.secrets/team-passwort`. Nach Übernahme in den Passwortmanager kann die Passwortdatei entfernt werden. Einen anderen Webport bei der Einrichtung mit `--port` oder später mit `APP_PORT` in `.env` setzen. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
 
 ### Privates Paket und Registry-Anmeldung
 

@@ -26,7 +26,7 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "true",
     MAX_CONTENT_LENGTH=16 * 1024,
 )
-TEAM_USERNAME = "team"
+TEAM_USERNAME = os.environ.get("TEAM_USERNAME") or "team"
 PASSWORD_MAX_LENGTH = 256
 app.register_blueprint(design)
 delete_tokens = URLSafeTimedSerializer(app.secret_key, salt="variant-delete")
