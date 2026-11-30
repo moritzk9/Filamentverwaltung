@@ -49,8 +49,8 @@ services:
       DB_APP_USER: ${DB_APP_USER:-filament_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
       TEAM_USERNAME: ${TEAM_USERNAME:-team}
-      TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:?Team-Passworthash fehlt}
-      APP_SECRET_KEY: ${APP_SECRET_KEY:?Flask-Schlüssel fehlt}
+      TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:-}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     restart: unless-stopped
     healthcheck:

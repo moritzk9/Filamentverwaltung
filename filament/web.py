@@ -18,6 +18,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .db import transaction
 from .design import DESIGN_UPLOAD_LIMIT, design, get_design, settings_page
 
+required_settings = ("TEAM_PASSWORD_HASH", "APP_SECRET_KEY")
+missing_settings = [key for key in required_settings if not os.environ.get(key, "").strip()]
+if missing_settings:
+    raise RuntimeError("Fehlende App-Einstellungen in .env: " + ", ".join(missing_settings))
+
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ["APP_SECRET_KEY"],
