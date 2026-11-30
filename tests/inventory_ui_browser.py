@@ -13,6 +13,10 @@ from design_browser import no_page_overflow
 from http_smoke import Client
 
 
+STOCK_COLUMNS = ["Variante", "Hersteller", "Farbe", "Gewicht", "Barcode", "Lagerort", "Ist", "Soll", "Zu bestellen"]
+COMPACT_STOCK_COLUMNS = ["Variante", "Farbe", "Gewicht", "Ist", "Zu bestellen"]
+
+
 def create_stock(client, marker):
     csrf = client.csrf("/varianten/neu")
     variants = [
@@ -34,6 +38,19 @@ def create_stock(client, marker):
 def check_search(page, base, width, marker, links, barcode):
     page.goto(base + "/")
     no_page_overflow(page)
+    row = page.locator(".stock-table tbody tr").filter(has=page.locator(f'a[href="{links[0]}"]'))
+    expect(row.locator(".inventory-weight")).to_have_text("1.250 g")
+    expect(row.locator(".inventory-weight")).to_be_visible()
+    tables = page.locator(".stock-table")
+    assert tables.count() >= 2
+    visible_columns = COMPACT_STOCK_COLUMNS if width == 390 else STOCK_COLUMNS
+    for table in tables.all():
+        assert table.locator("thead th").all_text_contents() == STOCK_COLUMNS
+        assert table.get_by_role("columnheader").all_text_contents() == visible_columns
+    boundaries = tables.locator("thead tr").evaluate_all("""rows => rows.map(row => Array.from(row.cells)
+        .filter(cell => cell.offsetWidth)
+        .map(cell => [cell.getBoundingClientRect().left, cell.getBoundingClientRect().width]))""")
+    assert all(row_boundaries == boundaries[0] for row_boundaries in boundaries)
     search = page.get_by_label("Suche", exact=True)
     results = page.locator(".search-count")
     search.fill(marker)
@@ -47,7 +64,10 @@ def check_search(page, base, width, marker, links, barcode):
     search.press("Enter")
     expect(results).to_have_text("1 Treffer")
     row = page.locator(".inventory-table tbody tr")
+    assert page.locator(".stock-table thead th").all_text_contents() == STOCK_COLUMNS
     expect(row.get_by_role("link", name="ABS", exact=True)).to_have_attribute("href", links[0])
+    expect(row.locator(".inventory-weight")).to_have_text("1.250 g")
+    expect(row.locator(".inventory-weight")).to_be_visible()
     expect(row.locator('[data-quantity="stock"]')).to_have_text("2")
     if width == 390:
         expect(row.locator('[data-quantity="target"]')).to_be_hidden()

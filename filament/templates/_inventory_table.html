@@ -1,11 +1,12 @@
 {% from "_color_name.html" import color_name %}
 <div class="table-wrap inventory-wrap">
-  <table class="inventory-table{% if order_only %} order-table{% endif %}" aria-label="{{ table_label }}">
-    <colgroup><col><col><col><col><col><col><col><col></colgroup>
+  <table class="inventory-table{% if order_only %} order-table{% elif show_weight %} stock-table{% endif %}" aria-label="{{ table_label }}">
+    <colgroup><col><col><col>{% if show_weight %}<col>{% endif %}<col><col><col><col><col></colgroup>
     <thead>
       <tr>
         <th scope="col">Variante</th><th scope="col" class="inventory-extra">Hersteller</th>
-        <th scope="col">Farbe</th><th scope="col" class="inventory-extra">Barcode</th>
+        <th scope="col">Farbe</th>{% if show_weight %}<th scope="col" class="inventory-weight">Gewicht</th>{% endif %}
+        <th scope="col" class="inventory-extra">Barcode</th>
         <th scope="col" class="inventory-extra">Lagerort</th><th scope="col" class="quantity">Ist</th>
         <th scope="col" class="quantity inventory-target">Soll</th><th scope="col" class="quantity">Zu bestellen</th>
       </tr>
@@ -16,6 +17,9 @@
         <td><a class="variant" href="{{ url_for('detail', variant_id=variant.id) }}">{{ variant.material }}</a></td>
         <td class="inventory-extra">{{ variant.manufacturer }}</td>
         <td>{{ color_name(variant.color) }}</td>
+        {% if show_weight %}
+        <td class="inventory-weight">{% if variant.mass_grams is not none %}{{ variant.mass_grams|format_grams }} g{% else %}—{% endif %}</td>
+        {% endif %}
         <td class="inventory-extra">{% if variant.barcode %}<code>{{ variant.barcode }}</code>{% else %}—{% endif %}</td>
         <td class="inventory-extra">{{ variant.location or '—' }}</td>
         {% include "_quantity_cells.html" %}

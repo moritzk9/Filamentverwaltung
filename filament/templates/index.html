@@ -43,7 +43,7 @@
   {% for material, variants in groups %}
   <section class="material-group" aria-labelledby="material-{{ loop.index }}">
     <h2 id="material-{{ loop.index }}">{{ material }} <span class="variant-count">· {{ variants|length }} {{ 'Variante' if variants|length == 1 else 'Varianten' }}</span></h2>
-    {% with table_label=material %}{% include "_inventory_table.html" %}{% endwith %}
+    {% with table_label=material, show_weight=not archive_view %}{% include "_inventory_table.html" %}{% endwith %}
   </section>
   {% else %}
     {% if archive_view %}
