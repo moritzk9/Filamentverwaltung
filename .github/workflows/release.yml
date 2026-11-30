@@ -91,9 +91,9 @@ jobs:
             if [[ -n "$previous" ]]; then range="$previous..HEAD"; fi
             install_dir=$(mktemp -d)
             cp compose.server.yaml "$install_dir/compose.yaml"
-            cp README.md configure.py .env.example "$install_dir/"
+            cp compose.external.yaml README.md configure.py .env.example "$install_dir/"
             asset="filamentverwaltung-$VERSION.tar.gz"
-            tar -czf "$asset" -C "$install_dir" compose.yaml README.md configure.py .env.example
+            tar -czf "$asset" -C "$install_dir" compose.yaml compose.external.yaml README.md configure.py .env.example
             sha256sum "$asset" > "$asset.sha256"
             {
               printf '## Installation\n\n- Image: `%s:%s`\n- Digest: `%s`\n' "$IMAGE" "$VERSION" "$DIGEST_REF"

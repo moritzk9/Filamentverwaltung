@@ -52,6 +52,22 @@ Der Ausbilder erstellt in seinem GitHub-Konto einen **Personal Access Token (cla
 docker login ghcr.io --username GITHUB_BENUTZER_DES_AUSBILDERS
 ```
 
+### Externer SQL Server
+
+Im Installationsordner die lokale `.env` um die folgenden Zeilen ergänzen. Die Beispieladresse durch die IP-Adresse oder den DNS-Namen des externen MSSQL-Servers ersetzen und bei Bedarf den TCP-Port anpassen. Beide Compose-Dateien liegen nebeneinander. `docker compose config --services` soll in diesem Betrieb `init` und `app` ausgeben. [Compose-Dateien zusammenführen](https://docs.docker.com/reference/compose-file/merge/)
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.external.yaml
+MSSQL_HOST=192.168.1.50
+MSSQL_PORT=1433
+MSSQL_ADMIN_USER=sa
+MSSQL_TRUST_SERVER_CERTIFICATE=no
+```
+
+`MSSQL_SA_PASSWORD` auf das SQL-Passwort des unter `MSSQL_ADMIN_USER` angegebenen Kontos setzen. `init` braucht für die Einrichtung und Migration die passenden Rechte auf dem externen Server und der Datenbank `Filamentverwaltung`. Die App nutzt anschließend den SQL-Login `filament_app` mit `DB_APP_PASSWORD`. Existiert der Login bereits, muss das konfigurierte Passwort dazu passen. TCP/IP und der gewählte Port müssen vom Docker-Host aus erreichbar sein. Bei Zertifikatsprüfung muss das Zertifikat für die eingetragene Adresse gültig und im Container vertrauenswürdig sein. Für ein bewusst akzeptiertes selbstsigniertes Testzertifikat lässt sich `MSSQL_TRUST_SERVER_CERTIFICATE=yes` setzen. Die Verbindung bleibt dabei verschlüsselt. [Microsoft ODBC-Verbindung und Zertifikatsprüfung](https://learn.microsoft.com/en-us/sql/connect/odbc/linux-mac/connection-string-keywords-and-data-source-names-dsns)
+
+Bei der Erstinstallation aus dem Release-Archiv `docker compose pull app init` und `docker compose up -d --no-build --wait` ausführen. Für einen lokalen Build aus dem Quellrepository `docker compose up -d --build --wait` verwenden. Ein neuer externer Server übernimmt vorhandene Daten aus dem lokalen SQL-Volume durch eine gesicherte und geprüfte Wiederherstellung der Datenbank vor dem Wechsel. Die Uploads liegen weiterhin im App-Volume `design_assets`. Bei einem Wechsel eines bisher lokalen Stacks dessen Datenbankdienst nach der Sicherung mit der bisherigen Compose-Konfiguration stoppen. Sicherung und Wartung des externen SQL Servers werden auf diesem Server durchgeführt.
+
 ## Bedienung
 
 - Die obere Navigation enthält „Startseite“, „Bestellbedarf“, „Mitarbeitende“ und „Variante anlegen“. Das Feld „Suche“ auf der Startseite findet Teiltreffer in Materialtyp, Variantenbezeichnung (Material und Farbe), Hersteller, Farbe und Barcode. Ein exakt passender Barcode hat Vorrang. Gesucht wird per Enter oder „Suchen“, und führende Nullen bleiben erhalten. Eine leere Suche zeigt den aktiven Bestand. Neue Varianten werden über „Variante anlegen“ erfasst.

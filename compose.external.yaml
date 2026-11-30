@@ -1,0 +1,18 @@
+x-external-mssql: &external-mssql
+  MSSQL_HOST: ${MSSQL_HOST:?IP-Adresse oder Hostname des externen SQL Servers fehlt}
+  MSSQL_PORT: ${MSSQL_PORT:-1433}
+  MSSQL_TRUST_SERVER_CERTIFICATE: ${MSSQL_TRUST_SERVER_CERTIFICATE:-no}
+
+services:
+  db:
+    profiles: [local-database]
+
+  init:
+    depends_on: !reset {}
+    networks: [default]
+    environment:
+      <<: *external-mssql
+      MSSQL_ADMIN_USER: ${MSSQL_ADMIN_USER:-sa}
+
+  app:
+    environment: *external-mssql
