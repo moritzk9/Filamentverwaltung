@@ -38,7 +38,7 @@ def check_views(page, base, detail, mode):
     readable_contrast(page.locator(".summary .reorder-quantity"))
     readable_contrast(page.locator("#booking-amount"))
     page.get_by_label("Buchungsart").select_option("usage")
-    page.get_by_label("Rollenzahl").fill("100")
+    page.get_by_label("Menge in Rollen").fill("100")
     page.get_by_role("button", name="Buchen", exact=True).click()
     check_error(page, "#booking-amount", "error-amount", "übersteigt")
     page.goto(base + "/bestellbedarf")

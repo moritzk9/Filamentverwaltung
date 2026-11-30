@@ -263,8 +263,13 @@ small { display: block; color: var(--muted); font-size: 0.875rem; }
 .detail-meta dd { margin: 0; }
 .booking-form {
   display: grid; align-items: start; gap: 0.8rem 1rem;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
 }
+.booking-quantities { display: grid; align-items: start; gap: 0.8rem 1rem; }
+.booking-quantities:has(#booking-mass-field:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+#booking-mass-field[hidden] { display: none; }
 .booking-submit { margin-top: 1.9em; }
 .detail-actions { margin-top: 1.35rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .detail-history { margin-top: 2rem; }
@@ -364,8 +369,8 @@ small { display: block; color: var(--muted); font-size: 0.875rem; }
   .theme-toggle { padding-inline: 0.4rem; }
   .theme-toggle [data-theme-label] { display: none; }
   .grid { grid-template-columns: minmax(0, 1fr); }
-  .booking-form { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .booking-submit { grid-column: 1 / -1; margin-top: 0; }
+  .booking-form { grid-template-columns: minmax(0, 1fr); }
+  .booking-submit { margin-top: 0; }
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .background-selection {
     position: sticky; z-index: 1; top: 0; padding-block: 0.35rem; background: var(--surface);

@@ -102,20 +102,29 @@ def exercise(client):
     client.request(edit, 303, dict(fields, color="Dunkelblau"))
     assert "Dunkelblau" in client.quantities(detail, 3, 8, 5)
 
-    def book(kind, amount, status=303):
+    def book(kind, amount, status=303, **fields):
         return client.request(detail + "/buchen", status, {
-            "csrf": token, "kind": kind, "amount": str(amount),
+            "csrf": token, "kind": kind, "amount": str(amount), **fields,
         })[0]
 
-    book("receipt", 2)
-    client.quantities(detail, 5, 8, 3)
-    assert "übersteigt den verfügbaren Bestand" in book("usage", 6, 422)
-    client.quantities(detail, 5, 8, 3)
+    book("receipt", 3, mass_grams="1250")
+    page = client.quantities(detail, 6, 8, 2)
+    history = re.search(r'<section class="detail-history">(.*?)</section>', page, re.DOTALL)[1]
+    assert "3 Rollen · 1.250 g je Rolle" in history
+    assert "Gesamtmasse je Rolle inklusive Spule" in book("receipt", 3, 422)
+    for value in ("0", "-10", "1,5", "1.5", "2147483648"):
+        assert "positive ganze Grammzahl" in book("receipt", 3, 422, mass_grams=value)
+    page = client.quantities(detail, 6, 8, 2)
+    assert re.search(r'<section class="detail-history">(.*?)</section>', page, re.DOTALL)[1] == history
+    assert "übersteigt den verfügbaren Bestand" in book("usage", 7, 422)
+    client.quantities(detail, 6, 8, 2)
     book("usage", 1)
-    client.quantities(detail, 4, 8, 4)
+    page = client.quantities(detail, 5, 8, 3)
+    assert re.search(r"Verbrauch</td>\s*<td>-1</td>", page)
     book("adjustment", 9)
     client.quantities(detail, 9, 8, 0)
     print("OK: Anlage, Bearbeitung, Barcode-Treffer mit führenden Nullen, Eindeutigkeit")
+    print("OK: 3 Rollen zu je 1.250 g, ungültige Wareneingänge ohne Änderungen, Verbrauch ohne Grammwert")
     print("OK: Ist 0 und Soll offen, Bedarf 5 → 3, Überentnahme abgewiesen, Verbrauch und Inventur")
     return detail
 
@@ -139,7 +148,7 @@ def main():
     if args.after_recreate:
         detail = args.state_file.read_text().strip()
         page = client.quantities(detail, 9, 8, 0)
-        assert "Dunkelblau" in page and "+5" in page
+        assert "Dunkelblau" in page and "+4" in page and "3 Rollen · 1.250 g je Rolle" in page
         print("OK: Variante, Bestände und Buchungsverlauf nach Neuerstellung erhalten")
     else:
         args.state_file.write_text(exercise(client) + "\n")

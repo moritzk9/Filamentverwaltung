@@ -37,7 +37,7 @@ def seed(client):
     existing = create_variant(client, "Blau")
     detail = existing["detail"]
     client.request(detail + "/buchen", 303, {
-        "kind": "receipt", "amount": "2", "note": BOOKING_NOTE, "csrf": client.csrf(detail),
+        "kind": "receipt", "amount": "2", "mass_grams": "1250", "note": BOOKING_NOTE, "csrf": client.csrf(detail),
     })
     return existing
 

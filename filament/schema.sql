@@ -50,6 +50,13 @@ IF COL_LENGTH(N'dbo.Movement', N'note') IS NULL
 IF COL_LENGTH(N'dbo.Movement', N'booked_by') IS NULL
     ALTER TABLE dbo.Movement ADD booked_by nvarchar(100) NULL;
 
+IF COL_LENGTH(N'dbo.Movement', N'mass_grams') IS NULL
+    ALTER TABLE dbo.Movement ADD mass_grams int NULL;
+
+IF OBJECT_ID(N'dbo.CK_Movement_MassGrams', N'C') IS NULL
+    EXEC(N'ALTER TABLE dbo.Movement ADD CONSTRAINT CK_Movement_MassGrams
+        CHECK (mass_grams IS NULL OR (kind = ''receipt'' AND mass_grams > 0));');
+
 IF OBJECT_ID(N'dbo.Employee', N'U') IS NULL
     CREATE TABLE dbo.Employee (
         id int IDENTITY PRIMARY KEY,

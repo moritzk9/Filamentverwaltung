@@ -51,9 +51,9 @@ def exercise(client):
     assert "Schrank 2, Fach B" in client.request("/")[0]
     assert "Schrank 2, Fach B" in client.quantities(variant, 6, 8, 2)
 
-    def book(kind, amount, note="", status=303):
+    def book(kind, amount, note="", status=303, **fields):
         return client.request(variant + "/buchen", status, {
-            "csrf": token, "kind": kind, "amount": amount, "note": note,
+            "csrf": token, "kind": kind, "amount": amount, "note": note, **fields,
         })[0]
 
     book("usage", "2", "Geprüfter Verbrauch")
@@ -64,7 +64,7 @@ def exercise(client):
     assert "Geprüfter Verbrauch" in rows[0] and "Anfangsbestand" in rows[1]
     book("usage", "5", "Abgewiesene Buchung", 422)
     assert history(client.quantities(variant, 4, 8, 4)) == rows
-    book("receipt", "2", "Wareneingang geprüft")
+    book("receipt", "2", "Wareneingang geprüft", mass_grams="1.250")
     assert "Wareneingang" in history(client.quantities(variant, 6, 8, 2))[0]
     book("adjustment", "4")
     baseline_history = history(client.quantities(variant, 4, 8, 4))

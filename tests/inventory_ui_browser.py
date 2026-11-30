@@ -100,7 +100,8 @@ def check_detail(page, base, link, *, book=False):
     positions = [area.bounding_box()["y"] for area in areas]
     assert positions == sorted(positions)
     if book:
-        page.get_by_label("Rollenzahl").fill("1")
+        page.get_by_label("Menge in Rollen").fill("1")
+        page.get_by_label("Gesamtmasse je Rolle (g)").fill("1250")
         page.get_by_role("button", name="Buchen", exact=True).click()
         expect(inventory.locator('[data-quantity="stock"]')).to_have_text("3")
         expect(history.locator("tr.movement").first).to_contain_text("Lena")
