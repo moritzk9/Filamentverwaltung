@@ -16,6 +16,10 @@ def app_login():
     return configured_sql_name("DB_APP_USER", "filament_app")
 
 
+def admin_login():
+    return configured_sql_name("MSSQL_ADMIN_USER", "sa")
+
+
 def database_name():
     return configured_sql_name("MSSQL_DATABASE", "Filamentverwaltung")
 
@@ -31,7 +35,7 @@ def connect(database=None, *, admin=False, autocommit=False):
     if trust_certificate not in ("yes", "no"):
         raise ValueError("MSSQL_TRUST_SERVER_CERTIFICATE muss yes oder no sein.")
 
-    username = os.environ.get("MSSQL_ADMIN_USER", "sa") if admin else app_login()
+    username = admin_login() if admin else app_login()
     env_key = "MSSQL_SA_PASSWORD" if admin else "DB_APP_PASSWORD"
     password = os.environ[env_key].replace("}", "}}")
     username = username.replace("}", "}}")

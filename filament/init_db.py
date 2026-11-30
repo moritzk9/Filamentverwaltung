@@ -1,15 +1,11 @@
 import os
 from pathlib import Path
 
-from .db import app_login, connect, database_name, transaction
+from .db import admin_login, app_login, connect, database_name, transaction
 
 
-def main():
-    database = database_name()
-    if database.casefold() in {"master", "model", "msdb", "tempdb"}:
-        raise ValueError("MSSQL_DATABASE muss eine eigene Anwendungsdatenbank bezeichnen.")
+def bootstrap(database, login):
     quoted_database = "[" + database.replace("]", "]]") + "]"
-    login = app_login()
     quoted_login = "[" + login.replace("]", "]]") + "]"
     connection = connect("master", admin=True, autocommit=True)
     try:
@@ -29,6 +25,15 @@ def main():
         )
     finally:
         connection.close()
+
+
+def main():
+    database = database_name()
+    if database.strip().casefold() in {"master", "model", "msdb", "tempdb"}:
+        raise ValueError("MSSQL_DATABASE muss eine eigene Anwendungsdatenbank bezeichnen.")
+    login = app_login()
+    if admin_login() != login:
+        bootstrap(database, login)
 
     with transaction(admin=True) as cursor:
         cursor.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"), login)

@@ -4,20 +4,24 @@ SET ARITHABORT ON;
 
 DECLARE @app_login sysname = ?;
 DECLARE @app_sid varbinary(85) = SUSER_SID(@app_login);
-DECLARE @app_user sysname = (
-    SELECT name FROM sys.database_principals
-    WHERE sid = @app_sid AND type = 'S' AND principal_id > 4
-);
-IF @app_user IS NULL
+DECLARE @quoted_app_user nvarchar(258);
+IF @app_sid IS NULL OR @app_sid <> SUSER_SID()
 BEGIN
-    SET @app_user = @app_login;
-    IF USER_ID(@app_user) IS NOT NULL
-        THROW 51000, 'Der App-Datenbankbenutzer ist einem anderen SQL-Login zugeordnet.', 1;
-    DECLARE @create_user nvarchar(600) = N'CREATE USER ' + QUOTENAME(@app_user)
-        + N' FOR LOGIN ' + QUOTENAME(@app_login) + N';';
-    EXEC (@create_user);
+    DECLARE @app_user sysname = (
+        SELECT name FROM sys.database_principals
+        WHERE sid = @app_sid AND type = 'S' AND principal_id > 4
+    );
+    IF @app_user IS NULL
+    BEGIN
+        SET @app_user = @app_login;
+        IF USER_ID(@app_user) IS NOT NULL
+            THROW 51000, 'Der App-Datenbankbenutzer ist einem anderen SQL-Login zugeordnet.', 1;
+        DECLARE @create_user nvarchar(600) = N'CREATE USER ' + QUOTENAME(@app_user)
+            + N' FOR LOGIN ' + QUOTENAME(@app_login) + N';';
+        EXEC (@create_user);
+    END;
+    SET @quoted_app_user = QUOTENAME(@app_user);
 END;
-DECLARE @quoted_app_user nvarchar(258) = QUOTENAME(@app_user);
 
 IF OBJECT_ID(N'dbo.Variant', N'U') IS NULL
     CREATE TABLE dbo.Variant (
@@ -140,7 +144,8 @@ IF OBJECT_ID(N'dbo.TeamCredentials', N'U') IS NULL
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamCredentials WHERE id = 1)
     INSERT dbo.TeamCredentials (id) VALUES (1);
 
-EXEC(N'GRANT SELECT ON dbo.TeamDesign TO ' + @quoted_app_user + N';
+IF @quoted_app_user IS NOT NULL
+    EXEC(N'GRANT SELECT ON dbo.TeamDesign TO ' + @quoted_app_user + N';
     GRANT UPDATE (settings, background, background_dark, logo, logo_dark) ON dbo.TeamDesign TO ' + @quoted_app_user + N';
     GRANT SELECT ON dbo.TeamCredentials TO ' + @quoted_app_user + N';
     GRANT UPDATE (password_hash, session_version) ON dbo.TeamCredentials TO ' + @quoted_app_user + N';

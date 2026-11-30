@@ -69,6 +69,8 @@ MSSQL_TRUST_SERVER_CERTIFICATE=no
 
 Bei der Erstinstallation aus dem Release-Archiv `docker compose pull app init` und `docker compose up -d --no-build --wait` ausführen. Für einen lokalen Build aus dem Quellrepository `docker compose up -d --build --wait` verwenden. Ein neuer externer Server übernimmt vorhandene Daten aus dem lokalen SQL-Volume durch eine gesicherte und geprüfte Wiederherstellung der Datenbank vor dem Wechsel. Die Uploads liegen weiterhin im App-Volume `design_assets`. Bei einem Wechsel eines bisher lokalen Stacks dessen Datenbankdienst nach der Sicherung mit der bisherigen Compose-Konfiguration stoppen. Sicherung und Wartung des externen SQL Servers werden auf diesem Server durchgeführt.
 
+Bei nur einem SQL-Login denselben Namen unter `MSSQL_ADMIN_USER` und `DB_APP_USER` eintragen. Dessen Passwort steht dann in `MSSQL_SA_PASSWORD` und `DB_APP_PASSWORD`. Die Datenbank muss bereits angelegt und der Login ihr zugeordnet sein. Für Einrichtung und Updates benötigt er die Rechte für Schemaänderungen in dieser Datenbank, etwa über `db_owner`. [MSSQL-Datenbankrollen](https://learn.microsoft.com/de-de/sql/relational-databases/security/authentication-access/database-level-roles)
+
 ## Bedienung
 
 - Die obere Navigation enthält „Startseite“, „Bestellbedarf“, „Mitarbeitende“ und „Variante anlegen“. Das Feld „Suche“ auf der Startseite findet Teiltreffer in Materialtyp, Variantenbezeichnung (Material und Farbe), Hersteller, Farbe und Barcode. Ein exakt passender Barcode hat Vorrang. Gesucht wird per Enter oder „Suchen“, und führende Nullen bleiben erhalten. Eine leere Suche zeigt den aktiven Bestand. Neue Varianten werden über „Variante anlegen“ erfasst.
