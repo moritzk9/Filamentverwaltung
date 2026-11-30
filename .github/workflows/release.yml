@@ -1,0 +1,121 @@
+name: Filamentverwaltung Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+concurrency:
+  group: filamentverwaltung-release
+  queue: max
+
+permissions:
+  contents: write
+  packages: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/moritzk9/filamentverwaltung
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Linux-amd64-Image bauen
+        run: |
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          revision=$(git rev-parse HEAD)
+          echo "REVISION=$revision" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 --build-arg ACCEPT_EULA=Y \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$revision" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --tag "filament-release-test:$VERSION" .
+
+      - name: HTTP-Tests mit MSSQL ausführen
+        run: bash tests/release_smoke.sh "filament-release-test:$VERSION"
+
+      - name: Versions-Image nach GHCR veröffentlichen
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          ref="$IMAGE:$VERSION"
+          if output=$(docker pull "$ref" 2>&1); then
+            # Ein erneuter Lauf darf ein bereits veröffentlichtes Versions-Image nicht ersetzen.
+            metadata=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.version"}}' "$ref")
+            if [[ "$metadata" != "linux/amd64 $REVISION $VERSION" ]]; then
+              echo "Der Versions-Tag $ref verweist bereits auf ein anderes Image." >&2
+              exit 1
+            fi
+          elif grep -Eqi 'manifest unknown|name unknown|manifest.*not found|: denied(:|$)' <<< "$output"; then
+            # Für ein noch nicht angelegtes privates Paket kann GHCR die Leseanfrage verweigern.
+            docker tag "filament-release-test:$VERSION" "$ref"
+            docker push "$ref"
+            docker pull "$ref"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          digest_ref=$(docker image inspect --format '{{json .RepoDigests}}' "$ref" |
+            jq -er --arg prefix "$IMAGE@sha256:" 'map(select(startswith($prefix))) | first')
+          echo "ref=$digest_ref" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release mit Installationsarchiv erstellen
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | [.tag_name, .draft, .prerelease] | @tsv')
+          released=$(awk '$2 == "false" && $3 == "false" {print $1}' <<< "$releases")
+          versions=$(printf '%s\n' "$released" "$VERSION" |
+            awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | sort -Vu)
+          latest=false
+          if [[ "$VERSION" == "$(tail -n 1 <<< "$versions")" ]]; then latest=true; fi
+
+          if ! grep -Fxq "$VERSION" <<< "$released"; then
+            previous=$(awk -v current="$VERSION" '$0 == current {print previous; exit} {previous = $0}' <<< "$versions")
+            range=HEAD
+            if [[ -n "$previous" ]]; then range="$previous..HEAD"; fi
+            install_dir=$(mktemp -d)
+            cp compose.server.yaml "$install_dir/compose.yaml"
+            cp README.md configure.py .env.example "$install_dir/"
+            asset="filamentverwaltung-$VERSION.tar.gz"
+            tar -czf "$asset" -C "$install_dir" compose.yaml README.md configure.py .env.example
+            sha256sum "$asset" > "$asset.sha256"
+            {
+              printf '## Installation\n\n- Image: `%s:%s`\n- Digest: `%s`\n' "$IMAGE" "$VERSION" "$DIGEST_REF"
+              printf -- '- Das Installationsarchiv enthält die Server-Compose-Datei, Konfigurationsvorlage und README.\n'
+              printf '\n## Änderungen\n\n'
+              git log --format='- %s (%h)' "$range"
+            } > "$install_dir/release-notes.md"
+            existing=$(awk -v current="$VERSION" '$1 == current {print $2, $3; exit}' <<< "$releases")
+            if [[ "$existing" == 'true false' ]]; then
+              gh release upload "$VERSION" "$asset" "$asset.sha256" --clobber
+              gh release edit "$VERSION" --draft=false --latest="$latest" \
+                --title "$VERSION" --notes-file "$install_dir/release-notes.md"
+            else
+              [[ -z "$existing" ]]
+              gh release create "$VERSION" "$asset" "$asset.sha256" --verify-tag --title "$VERSION" \
+                --latest="$latest" --notes-file "$install_dir/release-notes.md"
+            fi
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Stable auf dieselbe Image-Version setzen
+        if: steps.release.outputs.latest == 'true'
+        env:
+          DIGEST_REF: ${{ steps.image.outputs.ref }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$IMAGE:stable" "$DIGEST_REF"

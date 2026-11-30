@@ -2,43 +2,55 @@
 
 Interne Flask-Anwendung für Filamentvarianten und Bestände in ganzen Rollen. Der Teststack besteht aus Gunicorn, Microsoft SQL Server 2025 Standard Developer und einem einmalig ausgeführten Initialisierungsdienst. SQL Server speichert seine Daten im Compose-Volume `sql_data`. Der Datenbankport ist nur im Compose-Netz erreichbar.
 
-## Installation 
+## Erstinstallation vom Release
 
-Voraussetzungen sind ein Linux-Host mit x86-64, Docker Engine mit Compose v2, Python 3, freier Port 8080 und Lesezugriff auf das private Repository. Für SQL Server stehen mindestens 2 GiB RAM sowie zusätzlicher Speicher für das Betriebssystem und die App bereit. [Microsoft Quickstart für SQL-Server-Container](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker) · [Docker Engine auf Debian](https://docs.docker.com/engine/install/debian/)
+Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein freier Webport (standardmäßig 8080) und mindestens 2 GiB RAM für SQL Server plus Speicher für System und App benötigt. Das Release-Image enthält die App und den ODBC-Treiber. Die serverseitige Compose-Datei nutzt standardmäßig SQL Server 2025 Standard Developer für Entwicklung und Test. [Microsoft Quickstart für SQL-Server-Container](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker) · [Docker Engine auf Debian](https://docs.docker.com/engine/install/debian/)
 
-1. Repository klonen und in das Projekt wechseln.
+1. Das Installationsarchiv `filamentverwaltung-vX.Y.Z.tar.gz` und seine Prüfsumme aus der gewünschten GitHub Release herunterladen. Falls der Serverbetreiber ausschließlich Paketleserechte hat, stellt der Repository-Inhaber die beiden Dateien privat bereit. Im Download-Ordner die Prüfsumme prüfen und das Archiv in einen eigenen Installationsordner entpacken. In den folgenden Befehlen `vX.Y.Z` durch die heruntergeladene Version ersetzen.
 
    ```bash
-   git clone https://github.com/moritzk9/Filamentverwaltung.git
-   cd Filamentverwaltung
+   sha256sum -c filamentverwaltung-vX.Y.Z.tar.gz.sha256
+   mkdir filamentverwaltung
+   tar -xzf filamentverwaltung-vX.Y.Z.tar.gz -C filamentverwaltung
+   cd filamentverwaltung
    ```
 
-2. Die Microsoft-Lizenzbedingungen für die Testedition und den ODBC-Treiber prüfen. Nach der Zustimmung eine eigene Konfiguration erzeugen. Das Skript erzeugt zufällige Zugangsdaten, schreibt die Konfiguration mit Dateimodus 600 und überschreibt keine vorhandene Installation. `.env.example` dokumentiert die Felder. [Microsoft Softwarelizenzbedingungen](https://aka.ms/useterms) · [Microsoft ODBC Driver 18](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server)
+2. Die Microsoft-Lizenzbedingungen für SQL Server und den ODBC-Treiber prüfen. Nach der Zustimmung die lokale `.env` erzeugen. `configure.py` erzeugt individuelle Zugangsdaten und legt `.env` mit Dateimodus 600 an. Die Konfigurationsfelder stehen in `.env.example`. Für eine feste Version beispielsweise `FILAMENT_IMAGE_TAG=v1.0.0` in die `.env` eintragen. Ohne Eintrag verwenden `app` und `init` denselben Tag `stable`. [Microsoft Softwarelizenzbedingungen](https://aka.ms/useterms) · [Microsoft ODBC Driver 18](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server)
 
    ```bash
    python3 configure.py --accept-eula
    ```
 
-3. Stack starten und prüfen. Alle Docker-Kommandos setzen Zugriff auf den Docker-Dienst voraus. Bei einer Einrichtung mit sudo die Docker-Kommandos entsprechend mit `sudo` ausführen.
+3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
 
    ```bash
-   docker compose up -d --build --wait
+   docker compose pull app init
+   docker compose up -d --no-build --wait
    docker compose ps -a
-   docker compose logs --tail=50 db init app
    curl -fsS http://127.0.0.1:8080/gesund
    ```
 
-   `db` und `app` sollen `healthy` melden. `init` beendet sich nach erfolgreicher Schema-Einrichtung mit Code 0. Der Init-Dienst setzt das App-Konto auf. Der Webdienst verwendet ausschließlich dieses Konto mit Schreibrechten auf Varianten und Buchungen.
+   `db` und `app` sollen `healthy` melden. `init` beendet sich nach erfolgreicher Schema-Einrichtung mit Code 0. Bei einem Fehler zeigt `docker compose logs --tail=50 db init app` die Dienstprotokolle.
 
-4. Auf dem Server `http://127.0.0.1:8080` öffnen. Für den Zugriff von einem anderen Rechner einen SSH-Tunnel einrichten und danach dieselbe Adresse lokal im Browser öffnen. `SERVER` und den SSH-Benutzer entsprechend ersetzen.
+4. Auf dem Server `http://127.0.0.1:8080` öffnen. Für den Zugriff von einem anderen Rechner einen SSH-Tunnel aufbauen und dieselbe Adresse im lokalen Browser öffnen. `SERVER` und den SSH-Benutzer entsprechend ersetzen.
 
    ```bash
    ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 moritz@SERVER
    ```
 
-   Der Benutzername lautet `team`. Das einmalig erzeugte Passwort steht lokal in `.secrets/team-passwort`. Nach Übernahme in den Passwortmanager kann die Passwortdatei entfernt werden. Die App erhält den scrypt-Hash, der in `.env` steht. Beide Dateien gehören ausschließlich in die lokale Installation. Ein abweichender Webport lässt sich bei der Einrichtung mit `--port` oder später über `APP_PORT` in `.env` festlegen.
+   Der App-Benutzername lautet `team`. Das erzeugte Passwort steht in `.secrets/team-passwort`. Nach Übernahme in den Passwortmanager kann die Passwortdatei entfernt werden. Einen anderen Webport bei der Einrichtung mit `--port` oder später mit `APP_PORT` in `.env` setzen. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
 
-   Docker weist für Engine-Versionen vor 28 auf möglichen Zugriff benachbarter Rechner im selben Layer-2-Segment trotz Loopback-Portbindung hin. Auf solchen Hosts die Erreichbarkeit vom Nachbarrechner prüfen und den Zugriff bei Bedarf über die Host-Firewall begrenzen oder Engine aktualisieren. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
+### Privates Paket und Registry-Anmeldung
+
+Der Workflow veröffentlicht unter `ghcr.io/moritzk9/filamentverwaltung` mit dem `GITHUB_TOKEN` des Repositorys und der OCI-Quellangabe. GitHub legt neue Containerpakete privat an und verknüpft dieses Paket beim ersten Push mit dem Repository. [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
+Nach der ersten freigegebenen Veröffentlichung öffnet der Repository-Inhaber die Einstellungen des Pakets `filamentverwaltung` im GitHub-Profil `moritzk9`. Die Sichtbarkeit bleibt **Private**. Für reinen Paketlesezugriff unter **Manage access** die Vererbung abschalten und den GitHub-Benutzer des Ausbilders mit der Rolle **Read** hinzufügen. Die Repository-Verknüpfung bleibt bestehen. Unter **Manage Actions access** muss `moritzk9/Filamentverwaltung` als berechtigtes Repository eingetragen sein. Für Zugriff auf die private Release-Seite sind zusätzlich Repository-Rechte erforderlich. Bei einem persönlichen privaten Repository erhalten Collaborators auch Schreibrechte, deshalb kann der Inhaber das Installationsarchiv stattdessen privat weitergeben. [Paketberechtigungen in GitHub](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) · [Rechte persönlicher Repositorys](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)
+
+Der Ausbilder erstellt in seinem GitHub-Konto einen **Personal Access Token (classic)** mit `read:packages`. Auf dem Server einmal pro Docker-Konto anmelden. Den Token bei der verdeckten Passwortabfrage eingeben. Bei Ablauf oder Widerruf des Tokens erneut anmelden. [Authentifizierung bei GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry)
+
+```bash
+docker login ghcr.io --username GITHUB_BENUTZER_DES_AUSBILDERS
+```
 
 ## Bedienung
 
@@ -56,17 +68,38 @@ Voraussetzungen sind ein Linux-Host mit x86-64, Docker Engine mit Compose v2, Py
 - Unter „Mitarbeitende“ lassen sich Profile anlegen, umbenennen und nach Bestätigung löschen. Wareneingang, Verbrauch und Inventur verwenden automatisch das aktive Profil. Wenn es gelöscht wurde, das Profil erneut wählen und die Buchung neu eingeben. SQL Server speichert Bestand, Buchung und den zum Buchungszeitpunkt gültigen Anzeigenamen gemeinsam.
 - Die Detailansicht zeigt die neueste Buchung zuerst, mit Zeitpunkt in UTC, Buchungsart, Änderung, Bestand vor und nach der Buchung, Anzeigename und optionaler Notiz. Eine Umbenennung oder Löschung wirkt sich auf künftige Buchungen aus. Für Buchungen ohne gespeicherten Namen steht dort „Keine Angabe“, etwa beim automatisch erfassten Anfangsbestand oder bei älteren Buchungen.
 
-## Updates und Sicherung
+## Umstieg von der bisherigen Installation mit lokalem Build
 
-Vor Updates eine SQL-Sicherung erstellen. Danach den Repository-Stand per Fast-Forward aktualisieren, die Images bauen und den Stack neu starten. Der Init-Dienst ergänzt nach Bedarf Lagerort, Archivstatus, Buchungsnotizen, Mitarbeitendenprofile und den gespeicherten Buchungsnamen im vorhandenen Schema. Der alte Bestand einer bereits protokollierten Buchung ergibt sich aus dem gespeicherten Endbestand minus Änderung. Die wiederholbare Migration erhält Varianten, Bestände und vorhandene Buchungen. Das Volume bleibt beim Austausch der Container erhalten. `docker compose down -v` löscht es.
+Im selben Installationsordner arbeiten und `.env`, Compose-Projektnamen, Dienstnamen sowie die vorhandenen Volumes weiterverwenden. Vor dem Wechsel den tatsächlichen Projektnamen mit `docker compose ls` ermitteln. Wurde der Stack bisher mit `-p` oder `COMPOSE_PROJECT_NAME` gestartet, dieselbe Einstellung für alle folgenden Befehle verwenden. Mit `docker compose ps -a` prüfen, dass `db` zum bisherigen Projekt gehört. Die SQL-Daten liegen im Volume `sql_data`, die Uploads in `design_assets`.
+
+1. Die laufende App anhalten und SQL-Datenbank, Upload-Volume und `.env` wie unten sichern. Die bisherige Compose-Datei für eine Rückkehr zum lokalen Build aufbewahren, ebenso dessen App-Image.
+2. Aus dem entpackten Release-Archiv **nur** dessen `compose.yaml` über die bisherige Datei im vorhandenen Installationsordner kopieren. Die vorhandene `.env` behalten. Bei Bedarf einen festen Tag ergänzen. Mit `docker compose config --images` lassen sich die aufgelösten Imagenamen prüfen.
+3. Den nachfolgenden Update-Ablauf ausführen. Bei der Prüfung von `docker compose ps -a` muss derselbe Datenbankdienst zum selben Projekt sichtbar sein. Anschließend Anmeldung, Profile, Bestand und Design prüfen.
+
+Bei Nutzung der Serverdatei direkt aus dem Quellrepository statt aus dem Archiv kann dieselbe Datei mit `docker compose -f compose.server.yaml …` ausgewählt werden. Alle Befehle für eine Installation müssen dieselbe Datei und denselben Projektnamen verwenden.
+
+## App-Updates und Rückkehr zur vorherigen Version
+
+Vor dem Update die Release-Hinweise und die README aus dem neuen Archiv prüfen. Neue Compose- oder `.env`-Einstellungen gegebenenfalls übernehmen und die vorhandenen Zugangsdaten, Einstellungen und Volumes beibehalten. Für die Rückkehr die bisher eingesetzte Release-Version festhalten. Bei `stable` zeigt `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$(docker compose ps -q app)"` die Version des laufenden Images an. Vor der Migration eine SQL-Sicherung und die dazu passende Sicherung der Uploads erstellen.
+
+Bei fest eingestellter Version `FILAMENT_IMAGE_TAG` auf die Zielversion umstellen. Bei `stable` lädt der Pull das aktuelle stabile Image für den folgenden Neustart. Den Ablauf im Installationsordner ausführen.
 
 ```bash
-git pull --ff-only
-docker compose up -d --build --wait
-docker compose ps -a
+docker compose pull app init &&
+docker compose stop app &&
+docker compose up --no-build --no-deps --pull never --force-recreate --exit-code-from init init &&
+docker compose up -d --no-build --no-deps --pull never --wait app
 ```
 
-SQL-Server-Patches separat sichern und testen. Mit `docker compose pull db` einen neuen Stand des konfigurierten Tags holen. Für reproduzierbare Updates im Betrieb einen geprüften SQL-Server-Image-Digest hinterlegen.
+Der Pull aktualisiert nur die Images von `app` und `init`. `--no-deps` lässt den vorhandenen `db`-Container unabhängig von lokal verfügbaren SQL-Images weiterlaufen. Erst wenn `init` die Migration erfolgreich abgeschlossen hat, startet `app` mit dem geladenen Image. Mit `docker compose ps -a` und `curl -fsS http://127.0.0.1:8080/gesund` prüfen. Bei einem Migrationsfehler zuerst `docker compose logs init` prüfen.
+
+Für ein Rollback `FILAMENT_IMAGE_TAG` auf die vorherige freigegebene Version setzen, gegebenenfalls deren archivierte Compose-Datei und kompatible Konfiguration verwenden und dieselben vier Befehle ausführen. Ein reiner Image-Wechsel funktioniert, wenn die vorherige App das aktuelle SQL-Schema, die vorhandenen Daten und das Uploadformat unterstützt. Das Init-Image führt keine Abwärtsmigration durch. Bei einer inkompatiblen Migration App und Schreiber anhalten, die SQL-Sicherung und bei geänderten Uploads deren zusammengehörige Sicherung vom Stand vor dem Update wiederherstellen und dann die vorherige Version starten. Änderungen nach dem Sicherungszeitpunkt sind in diesem alten Stand nicht enthalten. Für die Rückkehr zum früheren lokalen Build die gesicherte Compose-Datei und das passende lokale Image im selben Projekt verwenden, ebenfalls erst nach Prüfung der Datenkompatibilität.
+
+SQL-Server-Updates getrennt planen, sichern und testen. `MSSQL_IMAGE` kann einen geprüften SQL-Server-Tag oder -Digest enthalten. Nur bei der bewussten SQL-Wartung `docker compose pull db` und anschließend `docker compose up -d --no-build --wait db` verwenden. Nach der Wartung den App-Zugriff prüfen.
+
+## Sicherung
+
+Vor einer Migration zuerst `docker compose stop app` ausführen, damit SQL-Daten und Uploads denselben Stand haben. Die lokale `.env` separat geschützt sichern.
 
 Für eine native Vollsicherung SQL Server den Dump schreiben lassen, prüfen und aus dem Container kopieren. Die Zugangsdaten werden aus der lokalen Containerkonfiguration verwendet.
 
@@ -87,9 +120,17 @@ chmod 600 "backups/$backup" &&
 docker compose exec -T db rm -- "/var/opt/mssql/data/$backup"
 ```
 
-Sicherungen verschlüsselt außerhalb des Hosts aufbewahren und Wiederherstellungen regelmäßig an einer separaten SQL-Instanz testen. Nach einem Restore den Datenbankbenutzer bei Bedarf mit `ALTER USER filament_app WITH LOGIN = filament_app` auf den Server-Login abbilden. Die lokale `.env` separat geschützt sichern. Passwortänderungen auf einem bestehenden Volume erfordern die entsprechende SQL-Login-Änderung und Aktualisierung der lokalen Konfiguration. [Microsoft SQL Server-Backup und Wiederherstellung](https://learn.microsoft.com/sql/relational-databases/backup-restore/back-up-and-restore-of-sql-server-databases)
+Sicherungen verschlüsselt außerhalb des Hosts aufbewahren und Wiederherstellungen regelmäßig an einer separaten SQL-Instanz testen. Nach einem Restore den Datenbankbenutzer bei Bedarf mit `ALTER USER filament_app WITH LOGIN = filament_app` auf den Server-Login abbilden. Passwortänderungen auf einem bestehenden Volume erfordern die entsprechende SQL-Login-Änderung und Aktualisierung der lokalen Konfiguration. [Microsoft SQL Server-Backup und Wiederherstellung](https://learn.microsoft.com/sql/relational-databases/backup-restore/back-up-and-restore-of-sql-server-databases)
 
-Zum Wiederherstellen eines Teamdesigns dieselbe SQL-Sicherung und das dazugehörige Bilder-Volume verwenden. Das Volume parallel zur SQL-Sicherung bei ruhender App sichern. `docker compose down -v` entfernt sowohl SQL- als auch Bilder-Volume.
+Das Upload-Volume parallel zur SQL-Sicherung bei angehaltener App sichern. Den zuvor im SQL-Beispiel gesetzten Dateinamen `backup` als gemeinsamen Bezug verwenden. Die Sicherung nutzt das vorhandene lokale App-Image.
+
+```bash
+docker compose run --rm -T --no-deps --entrypoint tar app \
+  -C /var/lib/filament-design -cf - . > "backups/${backup%.bak}-uploads.tar"
+tar -tf "backups/${backup%.bak}-uploads.tar"
+```
+
+Zum Wiederherstellen eines Teamdesigns die zusammengehörige SQL-Sicherung und das Upload-Archiv verwenden. Das Archiv in ein leeres, für den App-Benutzer beschreibbares Ersatzvolume einspielen. Im laufenden Projekt die vorhandenen Volumes behalten. `docker compose down -v` löscht beide Volumes.
 
 ## HTTPS im Intranet und SQL-Server-Edition
 
@@ -97,9 +138,15 @@ Für den Intranetbetrieb einen Reverse Proxy auf demselben Host mit internem DNS
 
 SQL Server Developer ist für Entwicklung und Test lizenziert. Für den produktiven Einsatz kann Express bei ausreichenden Ressourcen- und Datenbankgrößenlimits passen. Bei höheren Anforderungen Standard oder Enterprise anhand der benötigten Funktionen und Lizenzierung wählen. Die Edition vor einer Produktionsmigration festlegen, eine Wiederherstellung mit der gewählten Edition testen und die App-Berechtigungen prüfen. [Microsoft SQL Server 2025 Editionen](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025) · [Microsoft Lizenzierungsleitfaden](https://www.microsoft.com/licensing/guidance/SQL)
 
+## Releases
+
+Die GitHub-Actions-Datei `.github/workflows/release.yml` startet bei einem gepushten stabilen Versionstag im Format `vMAJOR.MINOR.PATCH`. Sie testet das gebaute Linux-amd64-Image mit MSSQL, veröffentlicht den festen Versionstag und erstellt danach eine GitHub Release mit Änderungsübersicht, Image-Digest, Installationsarchiv und SHA-256-Prüfsumme. `stable` folgt dem höchsten veröffentlichten stabilen Versionstag. Commits auf dem Projektbranch erstellen keine Release. Der erste Versionstag wird erst nach Freigabe gesetzt.
+
+Für neue Versionen die für den Server relevanten Compose- oder `.env`-Änderungen und die SQL-/Upload-Kompatibilität in der mitgelieferten README festhalten. Bereits veröffentlichte Versionstags beibehalten.
+
 ## HTTP-Abnahmetest
 
-Den Test gegen einen separaten Compose-Projektnamen, ein leeres SQL-Volume und einen eigenen Port ausführen. `tests/http_smoke.py` erzeugt zufällige Testvarianten und prüft die HTTP-Oberfläche sowie deren SQL-Server-Anbindung. Mit `--after-recreate` prüft dasselbe Skript die zuvor geschriebenen Daten nach einem `docker compose up -d --no-deps --force-recreate --wait app`. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
+Der Workflow verwendet `bash tests/release_smoke.sh IMAGE:TAG` mit einem vorgebauten Image, einem separaten Compose-Projekt, leeren Volumes und einem eigenen Port. Die Abnahme prüft unter anderem Bestand, Profile, Einstellungen und Uploads nach Neuerstellung der App. `tests/http_smoke.py` kann mit `--after-recreate` die zuvor geschriebenen Buchungen erneut prüfen. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
 
 `python3 tests/inventory_extensions.py http://127.0.0.1:18080 /pfad/zum/test-team-passwort` prüft Historie, Lagerort, CSV, Etikett, Archiv und Wiederherstellung im getrennten Teststack. Für die praktische Etikettenprüfung ein Etikett drucken und den Code im Barcode-Suchfeld mit dem Scanner einlesen.
 

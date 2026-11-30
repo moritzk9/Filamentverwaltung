@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+image=${1:?App-Image mit Tag angeben}
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+workspace=$(mktemp -d)
+export FILAMENT_IMAGE_REPOSITORY=${image%:*}
+export FILAMENT_IMAGE_TAG=${image##*:}
+project=filament-release-test-$$
+compose=(docker compose -p "$project" --env-file "$workspace/.env" -f "$root/compose.server.yaml")
+port=${RELEASE_TEST_PORT:-18080}
+base="http://127.0.0.1:$port"
+password="$workspace/.secrets/team-passwort"
+
+cleanup() {
+  if [[ -f "$workspace/.env" ]]; then
+    "${compose[@]}" down --volumes
+  fi
+  rm -r -- "$workspace"
+}
+trap cleanup EXIT
+
+(cd -- "$workspace" && python3 "$root/configure.py" --accept-eula --port "$port")
+if ! "${compose[@]}" up -d --no-build --wait --wait-timeout 240; then
+  "${compose[@]}" logs --tail=80 db init app
+  exit 1
+fi
+
+python3 "$root/tests/employee_profiles.py" "$base" "$password"
+python3 "$root/tests/variant_changes.py" "$base" "$password"
+python3 "$root/tests/inventory_search.py" "$base" "$password"
+python3 "$root/tests/http_smoke.py" "$base" "$password" "$workspace/state"
+python3 "$root/tests/inventory_extensions.py" "$base" "$password"
+python3 "$root/tests/release_persistence.py" seed "$base" "$password" "$workspace/persistence"
+"${compose[@]}" up -d --no-build --no-deps --pull never --force-recreate --wait app
+python3 "$root/tests/release_persistence.py" check "$base" "$password" "$workspace/persistence"

@@ -1,0 +1,64 @@
+x-app-image: &app-image ${FILAMENT_IMAGE_REPOSITORY:-ghcr.io/moritzk9/filamentverwaltung}:${FILAMENT_IMAGE_TAG:-stable}
+
+services:
+  db:
+    image: ${MSSQL_IMAGE:-mcr.microsoft.com/mssql/server:2025-latest}
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Lizenzstatus in .env erforderlich}
+      MSSQL_PID: ${MSSQL_PID:-StandardDeveloper}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Datenbank-Admin-Passwort fehlt}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    volumes:
+      - sql_data:/var/opt/mssql
+    networks: [storage]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SET NOCOUNT ON; SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  init:
+    image: *app-image
+    platform: linux/amd64
+    command: ["python", "-m", "filament.init_db"]
+    networks: [storage]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Datenbank-Admin-Passwort fehlt}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
+
+  app:
+    image: *app-image
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8000"
+    networks: [default, storage]
+    volumes:
+      - design_assets:/var/lib/filament-design
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
+      TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:?Team-Passworthash fehlt}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Flask-Schlüssel fehlt}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/gesund', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  sql_data:
+  design_assets:
+
+networks:
+  storage:
+    internal: true
