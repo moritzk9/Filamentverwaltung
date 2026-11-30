@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Profil löschen · Filamentverwaltung{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>Profil löschen?</h1>
+  <p>„{{ profile.display_name }}“ wird aus der Auswahl für neue Buchungen entfernt. Frühere Buchungen behalten den gespeicherten Namen.</p>
+  <form class="actions" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="confirmation" value="{{ confirmation }}">
+    <button class="danger" type="submit">Profil endgültig löschen</button>
+    <a class="text-action" href="{{ url_for('employee_list') }}">Abbrechen</a>
+  </form>
+</section>
+{% endblock %}

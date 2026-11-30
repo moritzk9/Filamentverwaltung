@@ -1,0 +1,8 @@
+{% macro color_name(name) -%}
+  {%- set swatch = name|color_swatch -%}
+  {%- if swatch -%}
+    <span class="color-name"><span class="color-swatch color-swatch--{{ swatch }}" aria-hidden="true"></span><span>{{ name }}</span></span>
+  {%- else -%}
+    {{ name }}
+  {%- endif -%}
+{%- endmacro %}

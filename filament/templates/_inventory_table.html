@@ -1,0 +1,26 @@
+{% from "_color_name.html" import color_name %}
+<div class="table-wrap inventory-wrap">
+  <table class="inventory-table{% if order_only %} order-table{% endif %}" aria-label="{{ table_label }}">
+    <colgroup><col><col><col><col><col><col><col><col></colgroup>
+    <thead>
+      <tr>
+        <th scope="col">Variante</th><th scope="col" class="inventory-extra">Hersteller</th>
+        <th scope="col">Farbe</th><th scope="col" class="inventory-extra">Barcode</th>
+        <th scope="col" class="inventory-extra">Lagerort</th><th scope="col" class="quantity">Ist</th>
+        <th scope="col" class="quantity inventory-target">Soll</th><th scope="col" class="quantity">Zu bestellen</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for variant in variants %}
+      <tr>
+        <td><a class="variant" href="{{ url_for('detail', variant_id=variant.id) }}">{{ variant.material }}</a></td>
+        <td class="inventory-extra">{{ variant.manufacturer }}</td>
+        <td>{{ color_name(variant.color) }}</td>
+        <td class="inventory-extra">{% if variant.barcode %}<code>{{ variant.barcode }}</code>{% else %}—{% endif %}</td>
+        <td class="inventory-extra">{{ variant.location or '—' }}</td>
+        {% include "_quantity_cells.html" %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

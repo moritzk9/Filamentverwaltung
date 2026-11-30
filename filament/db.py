@@ -24,7 +24,9 @@ def connect(database=DB_NAME, *, admin=False, autocommit=False):
 def transaction(*, admin=False):
     connection = connect(admin=admin)
     try:
-        yield connection.cursor()
+        cursor = connection.cursor()
+        cursor.execute("SET ARITHABORT ON;")
+        yield cursor
         connection.commit()
     finally:
         connection.close()

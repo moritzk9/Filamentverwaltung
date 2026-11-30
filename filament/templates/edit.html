@@ -1,40 +1,61 @@
 {% extends "base.html" %}
+{% from "_form_fields.html" import invalid, error_for with context %}
 {% block title %}Variante {{ 'anlegen' if creating else 'bearbeiten' }} · Filamentverwaltung{% endblock %}
 {% block content %}
-<a href="{{ url_for('index') }}">Zum Bestand</a>
+<a class="text-action back-link" href="{{ url_for('index') }}">Zum Bestand</a>
 <h1>Variante {{ 'anlegen' if creating else 'bearbeiten' }}</h1>
-<form class="card grid" method="post" id="variant-form">
+<form class="card grid form-card" method="post" id="variant-form">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <label>Barcode
-    <input name="barcode" type="text" autocomplete="off" value="{{ values.get('barcode', '') }}"
-           maxlength="120" required autofocus>
-  </label>
-  <label>Materialtyp
-    <input name="material" value="{{ values.get('material', '') }}" maxlength="80" required>
-  </label>
-  <label>Hersteller
-    <input name="manufacturer" value="{{ values.get('manufacturer', '') }}" maxlength="120" required>
-  </label>
-  <label>Farbe
-    <input name="color" value="{{ values.get('color', '') }}" maxlength="80" required>
-  </label>
-  <label>Durchmesser (mm)
-    <input name="diameter" value="{{ values.get('diameter', '')|string|replace('.', ',') }}"
-           inputmode="decimal" placeholder="1,75" maxlength="6" required>
-  </label>
-  <label>Sollbestand (Rollen)
-    <input name="target" value="{{ values.get('target') if values.get('target') is not none else '' }}"
-           inputmode="numeric" pattern="[0-9]+" maxlength="10" placeholder="Optional">
-  </label>
+  <div class="field">
+    <label for="variant-barcode">Barcode (optional)</label>
+    <input id="variant-barcode" name="barcode" type="text" autocomplete="off" value="{{ values.get('barcode') or '' }}"
+           maxlength="120" autofocus{{ invalid('barcode') }}>
+    {{ error_for('barcode') }}
+  </div>
+  <div class="field">
+    <label for="variant-material">Materialtyp</label>
+    <input id="variant-material" name="material" value="{{ values.get('material', '') }}" maxlength="80" required{{ invalid('material') }}>
+    {{ error_for('material') }}
+  </div>
+  <div class="field">
+    <label for="variant-manufacturer">Hersteller</label>
+    <input id="variant-manufacturer" name="manufacturer" value="{{ values.get('manufacturer', '') }}" maxlength="120" required{{ invalid('manufacturer') }}>
+    {{ error_for('manufacturer') }}
+  </div>
+  <div class="field">
+    <label for="variant-color">Farbe</label>
+    <input id="variant-color" name="color" value="{{ values.get('color', '') }}" maxlength="80" required{{ invalid('color') }}>
+    {{ error_for('color') }}
+  </div>
+  <div class="field">
+    <label for="variant-diameter">Durchmesser (mm)</label>
+    <input id="variant-diameter" name="diameter" value="{{ values.get('diameter', '')|string|replace('.', ',') }}"
+           inputmode="decimal" placeholder="1,75" maxlength="6" required{{ invalid('diameter') }}>
+    {{ error_for('diameter') }}
+  </div>
+  <div class="field">
+    <label for="variant-location">Lagerort (optional)</label>
+    <input id="variant-location" name="location" value="{{ values.get('location') or '' }}" maxlength="120"
+           placeholder="Schrank 2, Fach B"{{ invalid('location') }}>
+    {{ error_for('location') }}
+  </div>
+  <div class="field">
+    <label for="variant-target">Sollbestand (Rollen)</label>
+    <input id="variant-target" name="target" value="{{ values.get('target') if values.get('target') is not none else '' }}"
+           inputmode="numeric" pattern="[0-9]+" maxlength="10" placeholder="Optional"{{ invalid('target') }}>
+    {{ error_for('target') }}
+  </div>
   {% if creating %}
-  <label>Istbestand (Rollen)
-    <input name="stock" value="{{ values.get('stock', '') }}" inputmode="numeric"
-           pattern="[0-9]+" maxlength="10" placeholder="0">
-  </label>
+  <div class="field">
+    <label for="variant-stock">Istbestand (Rollen)</label>
+    <input id="variant-stock" name="stock" value="{{ values.get('stock', '') }}" inputmode="numeric"
+           pattern="[0-9]+" maxlength="10" placeholder="0"{{ invalid('stock') }}>
+    {{ error_for('stock') }}
+  </div>
   {% endif %}
-  <div class="actions full">
+  <div class="actions full action-bar">
     <button type="submit">Variante speichern</button>
-    <a href="{{ url_for('index') }}">Abbrechen</a>
+    <a class="text-action" href="{{ url_for('index') }}">Abbrechen</a>
   </div>
 </form>
 <script src="{{ url_for('static', filename='scanner.js') }}" defer></script>

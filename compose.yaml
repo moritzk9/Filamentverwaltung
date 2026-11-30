@@ -38,6 +38,8 @@ services:
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8000"
     networks: [default, storage]
+    volumes:
+      - design_assets:/var/lib/filament-design
     depends_on:
       init:
         condition: service_completed_successfully
@@ -56,6 +58,7 @@ services:
 
 volumes:
   sql_data:
+  design_assets:
 
 networks:
   storage:

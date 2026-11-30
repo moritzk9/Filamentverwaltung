@@ -2,6 +2,7 @@
 
 import argparse
 from http.cookiejar import CookieJar
+from html import unescape
 from pathlib import Path
 import re
 from urllib.error import HTTPError
@@ -38,7 +39,29 @@ class Client:
     def login(self, password):
         token = self.csrf("/anmelden")
         self.request("/anmelden", 401, {"username": "team", "password": "", "csrf": token})
-        self.request("/anmelden", 303, {"username": "team", "password": password, "csrf": token})
+        _, headers = self.request("/anmelden", 303, {"username": "team", "password": password, "csrf": token})
+        assert headers["Location"] == "/profil"
+
+    def select_employee(self, employee_id):
+        csrf = self.csrf("/profil")
+        _, headers = self.request("/profil", 303, {"csrf": csrf, "employee_id": employee_id})
+        assert headers["Location"] == "/"
+
+    def select_test_profile(self):
+        page, _ = self.request("/profil")
+        if "Erstes Profil anlegen" in page:
+            self.request("/profil", 303, {
+                "csrf": self.csrf("/profil"), "action": "create", "display_name": "Abnahme " + uuid4().hex,
+            })
+            page, _ = self.request("/profil")
+        self.select_employee(re.search(r'<option value="(\d+)">', page)[1])
+
+    def create_employee(self, name):
+        csrf = self.csrf("/mitarbeitende")
+        self.request("/mitarbeitende", 303, {"csrf": csrf, "display_name": name})
+        page, _ = self.request("/mitarbeitende")
+        matches = re.findall(r'id="display-name-(\d+)" name="display_name" value="([^"]*)"', page)
+        return next(employee_id for employee_id, display_name in matches if unescape(display_name) == name)
 
     def quantities(self, path, stock, target, order):
         page, _ = self.request(path)
@@ -62,8 +85,8 @@ def exercise(client):
     search_path = "/?" + urlencode({"barcode": barcode})
     search = client.quantities(search_path, 3, 8, 5)
     assert f"<code>{barcode}</code>" in search
-    stripped, _ = client.request("/?" + urlencode({"barcode": barcode[2:]}))
-    assert "Keine Variante" in stripped
+    stripped, _ = client.request("/?" + urlencode({"q": barcode[2:]}))
+    assert f"<code>{barcode}</code>" in stripped
 
     duplicate, _ = client.request("/varianten/neu", 409, fields)
     assert "bereits einer Variante zugeordnet" in duplicate
@@ -81,7 +104,7 @@ def exercise(client):
 
     def book(kind, amount, status=303):
         return client.request(detail + "/buchen", status, {
-            "csrf": token, "kind": kind, "amount": str(amount)
+            "csrf": token, "kind": kind, "amount": str(amount),
         })[0]
 
     book("receipt", 2)
@@ -92,7 +115,7 @@ def exercise(client):
     client.quantities(detail, 4, 8, 4)
     book("adjustment", 9)
     client.quantities(detail, 9, 8, 0)
-    print("OK: Anlage, Bearbeitung, exakte Barcodesuche mit führenden Nullen, Eindeutigkeit")
+    print("OK: Anlage, Bearbeitung, Barcode-Treffer mit führenden Nullen, Eindeutigkeit")
     print("OK: Ist 0 und Soll offen, Bedarf 5 → 3, Überentnahme abgewiesen, Verbrauch und Inventur")
     return detail
 
@@ -110,6 +133,7 @@ def main():
     assert headers["Location"] == "/anmelden"
     client.request("/varianten/neu", 303, {"barcode": "00"})
     client.login(args.password_file.read_text().strip())
+    client.select_test_profile()
     print("OK: Login, ungültiges Passwort und gesperrte Zugriffe ohne Login")
 
     if args.after_recreate:

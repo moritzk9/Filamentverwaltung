@@ -3,24 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ url_for('static', filename='theme.js') }}" blocking="render"></script>
   <title>{% block title %}Filamentverwaltung{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('design.styles') }}">
+  <script src="{{ url_for('static', filename='header.js') }}" defer></script>
 </head>
-<body>
+<body{% if team_design.background %} class="has-design-background"{% endif %}>
   <header>
-    <nav aria-label="Hauptnavigation">
-      <a class="brand" href="{{ url_for('index') }}">Filamentverwaltung</a>
-      {% if session.authenticated %}
-      <form method="post" action="{{ url_for('logout') }}">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <button class="secondary" type="submit">Abmelden</button>
-      </form>
+    <div class="header-bar">
+      <a class="brand" href="{{ url_for('index') }}">{% include "_design_logo.html" %}<span class="brand-name">Filamentverwaltung</span></a>
+      {% if g.active_profile %}
+      {% set current = request.endpoint %}
+      {% set creating = current == 'edit_variant' and not request.view_args.get('variant_id') %}
+      {% set current_tab = 'edit_variant' if creating else current %}
+      {% if not creating and current in ('index', 'archive', 'detail', 'edit_variant', 'delete_variant', 'label') %}
+        {% set current_tab = 'index' %}
+      {% elif current in ('rename_employee', 'delete_employee') %}
+        {% set current_tab = 'employee_list' %}
+      {% elif current in ('design.reset', 'change_team_password') %}
+        {% set current_tab = 'design.settings' %}
       {% endif %}
-    </nav>
+      <div class="nav-slot">
+      <button class="secondary nav-toggle" id="nav-toggle" type="button"
+              aria-controls="primary-nav" aria-expanded="false">Menü</button>
+      <nav class="top-tabs" id="primary-nav" aria-label="Hauptnavigation">
+        {% for endpoint, text in [('index', 'Startseite'), ('order_list', 'Bestellbedarf'), ('employee_list', 'Mitarbeitende'), ('edit_variant', 'Variante anlegen'), ('design.settings', 'Einstellungen')] %}
+        <a href="{{ url_for(endpoint) }}"{% if current_tab == endpoint %} aria-current="page"{% endif %}>{{ text }}</a>
+        {% endfor %}
+      </nav>
+      </div>
+      {% endif %}
+      <div class="actions header-actions">
+        {% if g.active_profile %}
+        <div class="profile-disclosure">
+          <button class="secondary profile-toggle" id="profile-toggle" type="button"
+                  aria-controls="profile-actions" aria-expanded="false"
+                  aria-label="Aktives Profil: {{ g.active_profile.display_name }}">
+            <span>{{ g.active_profile.display_name }}</span><span aria-hidden="true">▾</span>
+          </button>
+          <div class="header-panel" id="profile-actions" hidden>
+            <a href="{{ url_for('profile_picker') }}">Profil wechseln</a>
+            <form method="post" action="{{ url_for('logout') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button type="submit">Abmelden</button>
+            </form>
+          </div>
+        </div>
+        {% elif session.authenticated %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="secondary" type="submit">Abmelden</button>
+        </form>
+        {% endif %}
+      <button id="theme-toggle" class="secondary theme-toggle" type="button" role="switch"
+              aria-label="Dunkelmodus" aria-checked="false" hidden>
+        <span class="theme-track" aria-hidden="true"></span>
+        <span data-theme-label aria-hidden="true">Hell</span>
+      </button>
+      </div>
+    </div>
   </header>
   <main>
-    {% for message in get_flashed_messages() %}
-    <p class="notice" role="status">{{ message }}</p>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice{% if category == 'success' %} success{% endif %}" role="status">{{ message }}</p>
     {% endfor %}
     {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
     {% block content %}{% endblock %}

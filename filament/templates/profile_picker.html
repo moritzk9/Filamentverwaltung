@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_form_fields.html" import invalid, error_for with context %}
+{% block title %}Wer arbeitet gerade? · Filamentverwaltung{% endblock %}
+{% block content %}
+<section class="card narrow auth-card">
+{% include "_design_logo.html" %}
+<h1>Wer arbeitet gerade?</h1>
+{% if employees %}
+<form class="stack" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="field">
+    <label for="active-employee">Profil</label>
+    <select id="active-employee" name="employee_id" required{{ invalid('employee_id') }}>
+      <option value="" disabled selected>Bitte auswählen</option>
+      {% for profile in employees %}
+      <option value="{{ profile.id }}">{{ profile.display_name }}</option>
+      {% endfor %}
+    </select>
+    {{ error_for('employee_id') }}
+  </div>
+  <button type="submit">Profil auswählen</button>
+</form>
+{% else %}
+<form class="stack" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="create">
+  <div class="field">
+    <label for="first-display-name">Anzeigename</label>
+    <input id="first-display-name" name="display_name" maxlength="100" required{{ invalid('display_name') }}>
+    {{ error_for('display_name') }}
+  </div>
+  <button type="submit">Erstes Profil anlegen</button>
+</form>
+{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_form_fields.html" import invalid, error_for with context %}
+{% block title %}Mitarbeitende · Filamentverwaltung{% endblock %}
+{% block content %}
+<h1>Mitarbeitende</h1>
+<form class="card stack form-card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="actions employee-actions">
+    <div class="field employee-field">
+      <label for="new-display-name">Anzeigename</label>
+      <input id="new-display-name" name="display_name" maxlength="100" required{{ invalid('display_name') }}>
+      {{ error_for('display_name') }}
+    </div>
+    <button type="submit">Profil anlegen</button>
+  </div>
+</form>
+{% for profile in employees %}
+{% set name_field = 'display_name_' ~ profile.id %}
+<form class="card stack form-card" method="post" action="{{ url_for('rename_employee', employee_id=profile.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="actions employee-actions">
+    <div class="field employee-field">
+      <label for="display-name-{{ profile.id }}">Anzeigename</label>
+      <input id="display-name-{{ profile.id }}" name="display_name" value="{{ profile.display_name }}" maxlength="100" required{{ invalid(name_field) }}>
+      {{ error_for(name_field) }}
+    </div>
+    <button class="secondary" type="submit">Umbenennen</button>
+    <a class="text-action" href="{{ url_for('delete_employee', employee_id=profile.id) }}">Profil löschen</a>
+  </div>
+</form>
+{% else %}
+<p>Es sind noch keine Mitarbeitendenprofile angelegt.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_form_fields.html" import invalid, error_for with context %}
+{% block title %}Einstellungen · Filamentverwaltung{% endblock %}
+{% block content %}
+<h1>Einstellungen</h1>
+<form class="settings-layout" id="design-settings" data-saved-size="{{ saved_size }}" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <div>
+    <section class="card stack">
+      <h2>Farben</h2>
+      {% for mode, title in modes.items() %}
+      <fieldset class="palette">
+        <legend>{{ title }}</legend>
+        {% for key, label in colors.items() %}
+        <label>{{ label }}
+          <input type="color" name="{{ mode }}_{{ key }}" value="{{ values.get('palettes', defaults)[mode][key] }}">
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    </section>
+    <section class="card grid">
+      <h2 class="full">Schrift</h2>
+      <label>Schriftart
+        <select name="font">
+          {% for key, entry in fonts.items() %}
+          <option value="{{ key }}" data-rule="{{ entry[1] }}"{% if values.get('font', 'system') == key %} selected{% endif %}>{{ entry[0] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Schriftgröße
+        <select name="size">
+          {% for key, entry in sizes.items() %}
+          <option value="{{ key }}" data-rule="{{ entry[1] }}"{% if values.get('size', 'normal') == key %} selected{% endif %}>{{ entry[0] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </section>
+    <section class="card stack">
+      <h2>Bilder</h2>
+      <p class="hint" id="design-image-limits">PNG, JPEG oder WebP. Je Bild bis 5 MiB, 4096 Pixel pro Seite und 12 Megapixel.</p>
+      {% for key, label in assets.items() %}
+      <div class="field">
+        <label for="design-{{ key }}">{{ label }}</label>
+        <input type="file" id="design-{{ key }}" name="{{ key }}" accept="image/png,image/jpeg,image/webp"{{ invalid(key, 'design-image-limits') }}>
+        {{ error_for(key) }}
+        {% if team_design[key] %}
+        <label class="design-remove"><input type="checkbox" name="remove_{{ key }}" value="1"> {{ label }} entfernen</label>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+  <section class="card stack settings-preview">
+    <h2>Vorschau</h2>
+    <p class="hint">Beispieldaten</p>
+    {% for mode, title in modes.items() %}
+    <div class="preview-mode" data-preview="{{ mode }}">
+      <h3>{{ title }}</h3>
+      <div class="preview-canvas">
+        {% for key in assets %}
+        <img class="preview-{{ key }}" alt="" data-preview-image="{{ key }}"{% if team_design[key] %}
+             src="{{ url_for('design.asset', filename=team_design[key]) }}" data-saved-src="{{ url_for('design.asset', filename=team_design[key]) }}"
+             {% else %} hidden{% endif %}>
+        {% endfor %}
+        <p class="preview-brand">Filamentverwaltung</p>
+        <div class="preview-search preview-surface" aria-hidden="true">
+          <span>Suche</span><span class="preview-control">PLA Plus</span><span class="preview-action">Suchen</span>
+        </div>
+        <p class="preview-group">PLA Plus · 1 Variante</p>
+        <div class="preview-surface preview-stock">
+          <span>PLA Plus · Blau</span>
+          <span>Ist <strong>3</strong> · Soll <strong>8</strong></span>
+          <span class="preview-need">Zu bestellen <strong>5</strong></span>
+        </div>
+      </div>
+      <p class="preview-warning" role="status" hidden></p>
+    </div>
+    {% endfor %}
+    <div class="actions action-bar">
+      <button type="submit">Speichern</button>
+      <a class="text-action" href="{{ url_for('design.reset') }}">Standardeinstellungen wiederherstellen</a>
+    </div>
+  </section>
+</form>
+{% include "_team_password_form.html" %}
+<script src="{{ url_for('static', filename='design-preview.js') }}" defer></script>
+{% endblock %}

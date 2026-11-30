@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Barcode-Etikett · Filamentverwaltung{% endblock %}
+{% block content %}
+<div class="actions print-controls">
+  <a href="{{ url_for('detail', variant_id=variant.id) }}">Zur Variante</a>
+  <button type="button" id="print-label">Etikett drucken</button>
+</div>
+<section class="card barcode-label">
+  <h1>{{ variant.material }}</h1>
+  <p>{{ variant.color }} · {{ variant.manufacturer }} · {{ variant.diameter|string|replace('.', ',') }} mm</p>
+  {% if printable %}
+  <img src="{{ url_for('label_image', variant_id=variant.id) }}" alt="Code-128-Barcode">
+  {% else %}
+  <p class="print-controls">Dieser Code enthält Zeichen außerhalb des druckbaren ASCII-Zeichensatzes. Er steht auf dem Etikett als Text.</p>
+  {% endif %}
+  <p><code>{{ variant.barcode }}</code></p>
+</section>
+<script src="{{ url_for('static', filename='label.js') }}" defer></script>
+{% endblock %}

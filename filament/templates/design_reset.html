@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Standardeinstellungen wiederherstellen · Filamentverwaltung{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>Standardeinstellungen wiederherstellen?</h1>
+  <p>Die Standardfarben und die Standardschrift werden für das ganze Team wiederhergestellt. Hintergrundbild und Logo werden entfernt.</p>
+  <form class="actions action-bar" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="danger" type="submit">Standardeinstellungen wiederherstellen</button>
+    <a class="text-action" href="{{ url_for('design.settings') }}">Abbrechen</a>
+  </form>
+</section>
+{% endblock %}

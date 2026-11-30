@@ -1,41 +1,65 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="heading">
-  <h1>Filamentbestand</h1>
-  <a class="button" href="{{ url_for('edit_variant') }}">Variante anlegen</a>
+<div class="heading inventory-heading">
+  <h1>{{ 'Archiv' if archive_view else 'Bestellbedarf' if order_only else 'Filamentbestand' }}</h1>
+  {% if archive_view %}
+  <a class="text-action" href="{{ url_for('index') }}">Zum Bestand</a>
+  {% elif order_only %}
+  <a class="button" href="{{ url_for('order_csv', barcode=barcode or none) }}">CSV exportieren</a>
+  {% else %}
+  <a class="button secondary" href="{{ url_for('archive') }}">Archiv</a>
+  {% endif %}
 </div>
-<form class="search" method="get">
-  <label for="search-barcode">Barcode</label>
-  <div class="actions">
-    <input id="search-barcode" name="barcode" value="{{ barcode }}" type="text"
-           autocomplete="off" maxlength="120" placeholder="Scannen oder eingeben" autofocus>
+{% if not archive_view %}
+{% if not order_only %}<form id="clear-inventory-search" method="get" action="{{ url_for('index') }}"></form>{% endif %}
+<form class="search inventory-search" method="get" action="{{ url_for('order_list' if order_only else 'index') }}">
+  <label for="inventory-search">{{ 'Barcode' if order_only else 'Suche' }}</label>
+  <div class="search-controls">
+    <div class="search-field">
+      <input id="inventory-search" name="{{ 'barcode' if order_only else 'q' }}"
+             value="{{ barcode if order_only else search }}" type="text" autocomplete="off"
+             maxlength="{{ 120 if order_only else 200 }}"
+             placeholder="{{ 'Scannen oder eingeben' if order_only else 'Suchbegriff oder Barcode' }}" autofocus>
+      {% if not order_only %}
+      <button class="search-clear" form="clear-inventory-search" type="submit" aria-label="Suche leeren"
+              title="Suche leeren"{% if not search %} hidden{% endif %}>×</button>
+      {% endif %}
+    </div>
     <button type="submit">Suchen</button>
-    {% if barcode %}<a href="{{ url_for('index') }}">Alle Varianten</a>{% endif %}
   </div>
+  {% if order_only and barcode %}<a class="text-action search-reset" href="{{ url_for('order_list') }}">Suche zurücksetzen</a>{% endif %}
 </form>
-{% if variants %}
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>Variante</th><th>Barcode</th><th>Ist</th><th>Soll</th><th>Bestellmenge</th></tr>
-    </thead>
-    <tbody>
-    {% for variant in variants %}
-      <tr>
-        <td>
-          <a class="variant" href="{{ url_for('detail', variant_id=variant.id) }}">{{ variant.material }} · {{ variant.color }}</a>
-          <small>{{ variant.manufacturer }} · {{ variant.diameter|string|replace('.', ',') }} mm</small>
-        </td>
-        <td><code>{{ variant.barcode }}</code></td>
-        {% include "_quantity_cells.html" %}
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% elif barcode %}
-<p class="card">Keine Variante für den Barcode <code>{{ barcode }}</code> gefunden.</p>
+{% endif %}
+{% if search %}
+<p class="search-count" role="status">{{ result_count }} Treffer</p>
+{% endif %}
+{% if order_only %}
+  {% if variants %}
+    {% with table_label='Bestellbedarf' %}{% include "_inventory_table.html" %}{% endwith %}
+  {% else %}
+    <p class="card">Aktuell besteht kein Bestellbedarf.</p>
+  {% endif %}
 {% else %}
-<p class="card">Es sind noch keine Varianten angelegt.</p>
+  {% for material, variants in groups %}
+  <section class="material-group" aria-labelledby="material-{{ loop.index }}">
+    <h2 id="material-{{ loop.index }}">{{ material }} <span class="variant-count">· {{ variants|length }} {{ 'Variante' if variants|length == 1 else 'Varianten' }}</span></h2>
+    {% with table_label=material %}{% include "_inventory_table.html" %}{% endwith %}
+  </section>
+  {% else %}
+    {% if archive_view %}
+    <p class="card">Das Archiv ist leer.</p>
+    {% elif archived_match %}
+    <p class="notice">Der Barcode gehört zur archivierten Variante
+      <a href="{{ url_for('detail', variant_id=archived_match.id) }}">{{ archived_match.material }} · {{ archived_match.color }}</a>.
+    </p>
+    {% elif search %}
+    <p class="card">Keine passenden Varianten gefunden.</p>
+    {% else %}
+    <p class="card">Es sind noch keine Varianten angelegt.</p>
+    {% endif %}
+  {% endfor %}
+{% endif %}
+{% if not archive_view and not order_only %}
+<script src="{{ url_for('static', filename='inventory-search.js') }}" defer></script>
 {% endif %}
 {% endblock %}

@@ -1,0 +1,10 @@
+{% macro invalid(field, help_id='') -%}
+{%- set message = (field_errors or {}).get(field) -%}
+{%- if message %} aria-invalid="true"{% endif -%}
+{%- set descriptions = ([help_id] if help_id else []) + (['error-' ~ field] if message else []) -%}
+{%- if descriptions %} aria-describedby="{{ descriptions|join(' ') }}"{% endif -%}
+{%- endmacro %}
+{% macro error_for(field) -%}
+{%- set message = (field_errors or {}).get(field) -%}
+{%- if message %}<span id="error-{{ field }}" class="field-error" role="alert">{{ message }}</span>{% endif -%}
+{%- endmacro %}
