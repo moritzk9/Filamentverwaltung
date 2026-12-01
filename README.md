@@ -4,7 +4,7 @@ Interne Flask-Anwendung für Filamentvarianten und Bestände in ganzen Rollen. D
 
 ## Erstinstallation vom Release
 
-Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein freier Webport (standardmäßig 8080) und mindestens 2 GiB RAM für SQL Server plus Speicher für System und App benötigt. Das Release-Image enthält die App und den ODBC-Treiber. Die serverseitige Compose-Datei nutzt standardmäßig SQL Server 2025 Standard Developer für Entwicklung und Test. [Microsoft Quickstart für SQL-Server-Container](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker) · [Docker Engine auf Debian](https://docs.docker.com/engine/install/debian/)
+Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2 und ein freier Webport (standardmäßig 8080) benötigt. Für den lokalen SQL-Server kommen mindestens 2 GiB RAM plus Speicher für System und App hinzu. Das Release-Image enthält die App und den ODBC-Treiber. Die serverseitige Compose-Datei nutzt standardmäßig SQL Server 2025 Standard Developer für Entwicklung und Test. [Microsoft Quickstart für SQL-Server-Container](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker) · [Docker Engine auf Debian](https://docs.docker.com/engine/install/debian/)
 
 1. Das Installationsarchiv `filamentverwaltung-vX.Y.Z.tar.gz` und seine Prüfsumme aus der gewünschten GitHub Release herunterladen. Falls der Serverbetreiber ausschließlich Paketleserechte hat, stellt der Repository-Inhaber die beiden Dateien privat bereit. Im Download-Ordner die Prüfsumme prüfen und das Archiv in einen eigenen Installationsordner entpacken. In den folgenden Befehlen `vX.Y.Z` durch die heruntergeladene Version ersetzen.
 
@@ -15,15 +15,13 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    cd filamentverwaltung
    ```
 
-2. Die Microsoft-Lizenzbedingungen für SQL Server und den ODBC-Treiber prüfen. Nach der Zustimmung die lokale `.env` erzeugen. `configure.py` erzeugt individuelle Zugangsdaten und legt `.env` mit Dateimodus 600 an. Die Konfigurationsfelder stehen in `.env.example`. Für eine feste Version beispielsweise `FILAMENT_IMAGE_TAG=v1.0.0` in die `.env` eintragen. Ohne Eintrag verwenden `app` und `init` denselben Tag `stable`. [Microsoft Softwarelizenzbedingungen](https://aka.ms/useterms) · [Microsoft ODBC Driver 18](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server)
+2. Bei einer Erstinstallation die Vorlage als `.env` anlegen und die SQL-Zugangsdaten ergänzen. Für einen lokalen SQL-Container starke eigene Kennwörter für `MSSQL_SA_PASSWORD` und `DB_APP_PASSWORD` wählen. Nach Zustimmung zu den Lizenzbedingungen `ACCEPT_EULA=Y` setzen. Bei externem MSSQL gelten die Einstellungen im Abschnitt „Externer SQL Server“. [Microsoft Softwarelizenzbedingungen](https://aka.ms/useterms) · [Microsoft ODBC Driver 18](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server)
 
    ```bash
-   python3 configure.py --accept-eula
+   [ -e .env ] || install -m 600 .env.example .env
    ```
 
-   Gib das gewünschte Startpasswort zweimal verdeckt im Terminal ein. Die Einrichtung speichert den Hash automatisch in `.env`.
-
-   Wenn deine `.env` bereits vorhanden ist, ergänzt `python3 configure.py --fill-app-secrets` die leeren oder fehlenden Felder `TEAM_PASSWORD_HASH` und `APP_SECRET_KEY`. Vorhandene Werte und SQL-Einstellungen bleiben erhalten. Das App-Passwort zu einem neu eingetragenen Hash steht in `.secrets/team-passwort`. Du kannst das Image schon vorher mit `docker compose pull app init` laden. Beide Felder müssen vor dem Start der App gesetzt sein.
+   Die Vorlage enthält den Hash für das Startpasswort `1234`. Der Schlüssel für Sitzungen wird bei der MSSQL-Einrichtung zufällig erzeugt und bleibt in der Datenbank gespeichert. Ein bereits gesetzter `APP_SECRET_KEY` hat Vorrang. Mit `FILAMENT_IMAGE_TAG` lässt sich eine feste Version wie `v1.0.0` auswählen. Standardmäßig verwenden `app` und `init` den Tag `stable`.
 
 3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
 
@@ -42,9 +40,9 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 moritz@SERVER
    ```
 
-   Melde dich bei einer neuen Installation mit `3duser` und dem eingegebenen Startpasswort an. Beim ersten Login musst du ein neues Passwort festlegen. Danach wählst du dein Profil und gelangst zur Bestandsübersicht. Das neue Passwort wird in MSSQL gespeichert. Bei Updates die bestehende `.env` und Datenbank weiterverwenden, damit Benutzername und Passwort erhalten bleiben.
+   Melde dich bei einer neuen Installation mit `3duser` und `1234` an. Beim ersten Login musst du ein neues Passwort festlegen. Danach wählst du dein Profil und gelangst zur Bestandsübersicht. Das neue Passwort wird in MSSQL gespeichert. Bei Updates die bestehende `.env` und Datenbank weiterverwenden, damit Benutzername und Passwort erhalten bleiben.
 
-   Einen anderen App-Benutzernamen kannst du mit `TEAM_USERNAME` und einen anderen Webport mit `APP_PORT` in `.env` setzen. Die Änderungen werden nach Neuerstellung des App-Containers wirksam. Bei der Einrichtung steht auch `--port` zur Verfügung. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
+   Einen anderen App-Benutzernamen kannst du mit `TEAM_USERNAME` und einen anderen Webport mit `APP_PORT` in `.env` setzen. Die Änderungen werden nach Neuerstellung des App-Containers wirksam. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
 
 ### Privates Paket und Registry-Anmeldung
 
@@ -173,7 +171,7 @@ Für neue Versionen die für den Server relevanten Compose- oder `.env`-Änderun
 
 ## HTTP-Abnahmetest
 
-Der Workflow verwendet `bash tests/release_smoke.sh IMAGE:TAG` mit einem vorgebauten Image, einem separaten Compose-Projekt, leeren Volumes und einem eigenen Port. Die Abnahme prüft die verdeckte Einrichtung, den erzwungenen Passwortwechsel und den Login nach Neuerstellung der App. Sie prüft auch den Erhalt von Bestand, Profilen, Einstellungen und Uploads. `tests/http_smoke.py` kann mit `--after-recreate` die zuvor geschriebenen Buchungen erneut prüfen. Für Tests gegen eine bestehende Installation lässt sich der Benutzername mit `TEST_TEAM_USERNAME` setzen. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
+Der Workflow verwendet `bash tests/release_smoke.sh IMAGE:TAG` mit einem vorgebauten Image, einem separaten Compose-Projekt, leeren Volumes und einem eigenen Port. Die Abnahme prüft die Einrichtung aus der Vorlage, den erzwungenen Passwortwechsel und den Login nach Neuerstellung der App. Sie prüft auch den Erhalt von Bestand, Profilen, Einstellungen und Uploads. `tests/http_smoke.py` kann mit `--after-recreate` die zuvor geschriebenen Buchungen erneut prüfen. Für Tests gegen eine bestehende Installation lässt sich der Benutzername mit `TEST_TEAM_USERNAME` setzen. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
 
 `python3 tests/inventory_extensions.py http://127.0.0.1:18080 /pfad/zum/test-team-passwort` prüft Historie, Lagerort, CSV, Etikett, Archiv und Wiederherstellung im getrennten Teststack. Für die praktische Etikettenprüfung ein Etikett drucken und den Code im Barcode-Suchfeld mit dem Scanner einlesen.
 

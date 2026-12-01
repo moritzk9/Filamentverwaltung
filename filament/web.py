@@ -18,14 +18,24 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .db import transaction
 from .design import DESIGN_UPLOAD_LIMIT, design, get_design, settings_page
 
-required_settings = ("TEAM_PASSWORD_HASH", "APP_SECRET_KEY")
-missing_settings = [key for key in required_settings if not os.environ.get(key, "").strip()]
-if missing_settings:
-    raise RuntimeError("Fehlende App-Einstellungen in .env: " + ", ".join(missing_settings))
+if not os.environ.get("TEAM_PASSWORD_HASH", "").strip():
+    raise RuntimeError("Fehlende App-Einstellung in .env: TEAM_PASSWORD_HASH")
+
+
+def session_secret_key():
+    configured_key = os.environ.get("APP_SECRET_KEY")
+    if configured_key and configured_key.strip():
+        return configured_key
+    with transaction() as cursor:
+        row = cursor.execute("SELECT session_key FROM dbo.TeamCredentials WHERE id = 1").fetchone()
+        if row is None:
+            raise RuntimeError("Datenbankeinrichtung für die Team-Anmeldung fehlt.")
+        return bytes(row.session_key)
+
 
 app = Flask(__name__)
 app.config.update(
-    SECRET_KEY=os.environ["APP_SECRET_KEY"],
+    SECRET_KEY=session_secret_key(),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "true",

@@ -1,13 +1,9 @@
-"""Prüft die verdeckte Einrichtung und den ersten Team-Login."""
+"""Prüft die Einrichtung mit .env.example und den ersten Team-Login."""
 
 import argparse
-import os
 from pathlib import Path
-import pty
-from secrets import token_urlsafe
-from select import select
-import subprocess
-import termios
+import re
+from secrets import token_hex, token_urlsafe
 
 from http_smoke import Client, TEAM_USERNAME
 
@@ -16,35 +12,19 @@ START_PAGE = "/startpasswort-aendern"
 
 
 def configure(workspace, port):
-    password = os.environ.get("INITIAL_TEST_PASSWORD") or token_urlsafe(24)
-    script = Path(__file__).resolve().parents[1] / "configure.py"
-    master, slave = pty.openpty()
-    try:
-        with subprocess.Popen(
-            ["python3", str(script), "--accept-eula", "--port", port], cwd=workspace,
-            stdin=slave, stdout=slave, stderr=slave, start_new_session=True,
-        ) as process:
-            try:
-                for prompt in (b"Startpasswort f", b"Startpasswort wiederholen: "):
-                    output = b""
-                    while prompt not in output:
-                        assert select([master], [], [], 5)[0], "Startpasswort-Abfrage fehlt"
-                        output += os.read(master, 4096)
-                    assert not termios.tcgetattr(master)[3] & termios.ECHO
-                    os.write(master, (password + "\n").encode())
-                assert process.wait(timeout=10) == 0
-            finally:
-                if process.poll() is None:
-                    process.kill()
-    finally:
-        os.close(master)
-        os.close(slave)
-    env = (workspace / ".env").read_text()
+    env = (Path(__file__).resolve().parents[1] / ".env.example").read_text()
+    for key, value in {
+        "ACCEPT_EULA": "Y",
+        "MSSQL_SA_PASSWORD": "Aa1!" + token_hex(24),
+        "DB_APP_PASSWORD": "Aa1!" + token_hex(24),
+        "APP_PORT": port,
+    }.items():
+        env, count = re.subn(rf"^{key}=.*$", f"{key}={value}", env, flags=re.MULTILINE)
+        assert count == 1, key
     assert "TEAM_USERNAME=3duser\n" in env and "TEAM_REQUIRE_PASSWORD_CHANGE=true\n" in env
-    assert "TEAM_PASSWORD_HASH='scrypt:" in env
-    assert not (workspace / ".secrets/team-passwort").exists()
-    (workspace / "initial-password").write_text(password)
-    print("OK: 3duser eingerichtet, Startpasswort verdeckt zweimal abgefragt und als Hash gespeichert")
+    assert "APP_SECRET_KEY=\n" in env
+    (workspace / ".env").write_text(env)
+    print("OK: .env aus der Vorlage übernommen, nur SQL-Zugangsdaten, Lizenzstatus und Testport gesetzt")
 
 
 def verify_old_password_rejected(base, old):
@@ -55,7 +35,7 @@ def verify_old_password_rejected(base, old):
 
 
 def first_login(base, workspace):
-    old = (workspace / "initial-password").read_text()
+    old = "1234"
     new = token_urlsafe(24)
     client = Client(base)
     client.login(old, destination=START_PAGE)
@@ -84,7 +64,7 @@ def first_login(base, workspace):
 
 
 def after_restart(base, workspace):
-    verify_old_password_rejected(base, (workspace / "initial-password").read_text())
+    verify_old_password_rejected(base, "1234")
     client = Client(base)
     client.login((workspace / "new-password").read_text())
     client.select_test_profile()

@@ -141,6 +141,10 @@ IF OBJECT_ID(N'dbo.TeamCredentials', N'U') IS NULL
         session_version bigint NOT NULL DEFAULT (0)
     );
 
+IF COL_LENGTH(N'dbo.TeamCredentials', N'session_key') IS NULL
+    ALTER TABLE dbo.TeamCredentials ADD session_key binary(32) NOT NULL
+        CONSTRAINT DF_TeamCredentials_session_key DEFAULT (CRYPT_GEN_RANDOM(32));
+
 IF NOT EXISTS (SELECT 1 FROM dbo.TeamCredentials WHERE id = 1)
     INSERT dbo.TeamCredentials (id) VALUES (1);
 
