@@ -21,6 +21,8 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    python3 configure.py --accept-eula
    ```
 
+   Gib das gewünschte Startpasswort zweimal verdeckt im Terminal ein. Die Einrichtung speichert den Hash automatisch in `.env`.
+
    Wenn deine `.env` bereits vorhanden ist, ergänzt `python3 configure.py --fill-app-secrets` die leeren oder fehlenden Felder `TEAM_PASSWORD_HASH` und `APP_SECRET_KEY`. Vorhandene Werte und SQL-Einstellungen bleiben erhalten. Das App-Passwort zu einem neu eingetragenen Hash steht in `.secrets/team-passwort`. Du kannst das Image schon vorher mit `docker compose pull app init` laden. Beide Felder müssen vor dem Start der App gesetzt sein.
 
 3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
@@ -40,7 +42,9 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2, Python 3, ein 
    ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 moritz@SERVER
    ```
 
-   Der App-Benutzername lautet standardmäßig `team`. Ein anderer Name lässt sich mit `TEAM_USERNAME` in `.env` setzen und wird nach Neuerstellung des App-Containers wirksam. Das erzeugte Passwort steht in `.secrets/team-passwort`. Nach Übernahme in den Passwortmanager kann die Passwortdatei entfernt werden. Einen anderen Webport bei der Einrichtung mit `--port` oder später mit `APP_PORT` in `.env` setzen. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
+   Melde dich bei einer neuen Installation mit `3duser` und dem eingegebenen Startpasswort an. Beim ersten Login musst du ein neues Passwort festlegen. Danach wählst du dein Profil und gelangst zur Bestandsübersicht. Das neue Passwort wird in MSSQL gespeichert. Bei Updates die bestehende `.env` und Datenbank weiterverwenden, damit Benutzername und Passwort erhalten bleiben.
+
+   Einen anderen App-Benutzernamen kannst du mit `TEAM_USERNAME` und einen anderen Webport mit `APP_PORT` in `.env` setzen. Die Änderungen werden nach Neuerstellung des App-Containers wirksam. Bei der Einrichtung steht auch `--port` zur Verfügung. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
 
 ### Privates Paket und Registry-Anmeldung
 
@@ -169,7 +173,7 @@ Für neue Versionen die für den Server relevanten Compose- oder `.env`-Änderun
 
 ## HTTP-Abnahmetest
 
-Der Workflow verwendet `bash tests/release_smoke.sh IMAGE:TAG` mit einem vorgebauten Image, einem separaten Compose-Projekt, leeren Volumes und einem eigenen Port. Die Abnahme prüft unter anderem Bestand, Profile, Einstellungen und Uploads nach Neuerstellung der App. `tests/http_smoke.py` kann mit `--after-recreate` die zuvor geschriebenen Buchungen erneut prüfen. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
+Der Workflow verwendet `bash tests/release_smoke.sh IMAGE:TAG` mit einem vorgebauten Image, einem separaten Compose-Projekt, leeren Volumes und einem eigenen Port. Die Abnahme prüft die verdeckte Einrichtung, den erzwungenen Passwortwechsel und den Login nach Neuerstellung der App. Sie prüft auch den Erhalt von Bestand, Profilen, Einstellungen und Uploads. `tests/http_smoke.py` kann mit `--after-recreate` die zuvor geschriebenen Buchungen erneut prüfen. Für Tests gegen eine bestehende Installation lässt sich der Benutzername mit `TEST_TEAM_USERNAME` setzen. Für den physischen Scanner den Ablauf beim Anlegen und Suchen mit einem Gerät im Tastaturmodus prüfen.
 
 `python3 tests/inventory_extensions.py http://127.0.0.1:18080 /pfad/zum/test-team-passwort` prüft Historie, Lagerort, CSV, Etikett, Archiv und Wiederherstellung im getrennten Teststack. Für die praktische Etikettenprüfung ein Etikett drucken und den Code im Barcode-Suchfeld mit dem Scanner einlesen.
 

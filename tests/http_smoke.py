@@ -3,12 +3,16 @@
 import argparse
 from http.cookiejar import CookieJar
 from html import unescape
+import os
 from pathlib import Path
 import re
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, build_opener
 from uuid import uuid4
+
+
+TEAM_USERNAME = os.environ.get("TEST_TEAM_USERNAME", "3duser")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -36,11 +40,11 @@ class Client:
         page, _ = self.request(path)
         return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
 
-    def login(self, password):
+    def login(self, password, destination="/profil"):
         token = self.csrf("/anmelden")
-        self.request("/anmelden", 401, {"username": "team", "password": "", "csrf": token})
-        _, headers = self.request("/anmelden", 303, {"username": "team", "password": password, "csrf": token})
-        assert headers["Location"] == "/profil"
+        self.request("/anmelden", 401, {"username": TEAM_USERNAME, "password": "", "csrf": token})
+        _, headers = self.request("/anmelden", 303, {"username": TEAM_USERNAME, "password": password, "csrf": token})
+        assert headers["Location"] == destination
 
     def select_employee(self, employee_id):
         csrf = self.csrf("/profil")

@@ -10,7 +10,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 from design_browser import no_page_overflow
-from http_smoke import Client
+from http_smoke import TEAM_USERNAME, Client
 
 
 STOCK_COLUMNS = ["Variante", "Hersteller", "Farbe", "Gewicht", "Barcode", "Lagerort", "Ist", "Soll", "Zu bestellen"]
@@ -153,7 +153,7 @@ def save_large(page, base):
 
 def login(page, base, password):
     page.goto(base + "/anmelden")
-    page.get_by_label("Benutzername").fill("team")
+    page.get_by_label("Benutzername").fill(TEAM_USERNAME)
     page.get_by_label("Passwort").fill(password)
     page.get_by_role("button", name="Anmelden").click()
     page.get_by_label("Profil", exact=True).select_option(label="Lena")

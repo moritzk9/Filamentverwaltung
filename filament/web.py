@@ -32,6 +32,7 @@ app.config.update(
     MAX_CONTENT_LENGTH=16 * 1024,
 )
 TEAM_USERNAME = os.environ.get("TEAM_USERNAME") or "team"
+TEAM_REQUIRE_PASSWORD_CHANGE = os.environ.get("TEAM_REQUIRE_PASSWORD_CHANGE") == "true"
 PASSWORD_MAX_LENGTH = 256
 app.register_blueprint(design)
 delete_tokens = URLSafeTimedSerializer(app.secret_key, salt="variant-delete")
@@ -114,6 +115,10 @@ def matches_team_password(credentials, password):
     )
 
 
+def initial_password_pending(credentials):
+    return TEAM_REQUIRE_PASSWORD_CHANGE and credentials.password_hash is None
+
+
 @app.before_request
 def require_session():
     if request.endpoint in (None, "static", "health", "design.styles", "design.asset"):
@@ -133,6 +138,10 @@ def require_session():
             abort(400)
     if request.endpoint in ("login", "logout"):
         return None
+    if initial_password_pending(g.team_credentials):
+        if request.endpoint in ("initial_password_change", "change_team_password"):
+            return None
+        return redirect(url_for("initial_password_change"), code=303)
 
     employee_id = session.get("employee_id")
     g.active_profile = None
@@ -168,7 +177,8 @@ def response_headers(response):
 @app.route("/anmelden", methods=["GET", "POST"])
 def login():
     if session.get("authenticated"):
-        return redirect(url_for("index"), code=303)
+        destination = "initial_password_change" if initial_password_pending(g.team_credentials) else "index"
+        return redirect(url_for(destination), code=303)
     if request.method == "POST":
         password = request.form.get("password", "")
         credentials = team_credentials()
@@ -177,7 +187,8 @@ def login():
             session.clear()
             session["authenticated"] = True
             session["team_session_version"] = credentials.session_version
-            return redirect(url_for("profile_picker"), code=303)
+            destination = "initial_password_change" if initial_password_pending(credentials) else "profile_picker"
+            return redirect(url_for(destination), code=303)
         return render_template("login.html", field_errors={
             "password": "Benutzername oder Passwort ist ungültig.",
         }), 401
@@ -190,9 +201,17 @@ def logout():
     return redirect(url_for("login"), code=303)
 
 
+@app.get("/startpasswort-aendern")
+def initial_password_change():
+    if not initial_password_pending(g.team_credentials):
+        return redirect(url_for("index"), code=303)
+    return render_template("initial_password_change.html", password_errors={})
+
+
 @app.post("/einstellungen/team-passwort")
 def change_team_password():
     credentials = g.team_credentials
+    initial = initial_password_pending(credentials)
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
     confirmation = request.form.get("confirm_password", "")
@@ -206,6 +225,8 @@ def change_team_password():
     elif new == current:
         errors["new_password"] = "Das neue Passwort muss sich vom aktuellen unterscheiden."
     if errors:
+        if initial:
+            return render_template("initial_password_change.html", password_errors=errors), 422
         return settings_page(password_errors=errors, status=422)
 
     password_hash = generate_password_hash(new)
@@ -216,6 +237,11 @@ def change_team_password():
             password_hash, credentials.session_version,
         ).rowcount
     session.clear()
+    if updated == 1 and initial:
+        session["authenticated"] = True
+        session["team_session_version"] = credentials.session_version + 1
+        flash("Team-Passwort geändert. Wähle jetzt dein Profil.", "success")
+        return redirect(url_for("profile_picker"), code=303)
     if updated == 1:
         flash("Team-Passwort geändert. Melde dich mit dem neuen Passwort an.", "success")
     else:

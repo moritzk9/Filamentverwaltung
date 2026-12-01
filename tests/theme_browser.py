@@ -7,7 +7,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 from design_browser import check_error, no_page_overflow, readable_contrast
-from http_smoke import Client
+from http_smoke import TEAM_USERNAME, Client
 
 
 def assert_mode(page, mode):
@@ -89,7 +89,7 @@ def exercise(page, base, password, profile, detail, initial_mode, screenshots):
     assert_mode(page, other_mode)
     assert_mode_before_paint(page, other_mode)
 
-    page.get_by_label("Benutzername").fill("team")
+    page.get_by_label("Benutzername").fill(TEAM_USERNAME)
     page.get_by_label("Passwort").fill(password)
     page.get_by_role("button", name="Anmelden").click()
     expect(page.get_by_role("heading", name="Wer arbeitet gerade?")).to_be_visible()

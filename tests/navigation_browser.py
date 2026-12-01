@@ -7,6 +7,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
+from http_smoke import TEAM_USERNAME
+
 
 def reveal_navigation(page):
     page.wait_for_load_state("load")
@@ -19,7 +21,7 @@ def reveal_navigation(page):
 
 def exercise(page, base, password, names):
     page.goto(base)
-    page.locator('input[name="username"]').fill("team")
+    page.locator('input[name="username"]').fill(TEAM_USERNAME)
     page.locator('input[name="password"]').fill(password)
     page.get_by_role("button", name="Anmelden").click()
     expect(page.get_by_role("heading", name="Wer arbeitet gerade?")).to_be_visible()

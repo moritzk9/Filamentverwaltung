@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from uuid import uuid4
 
-from http_smoke import Client
+from http_smoke import TEAM_USERNAME, Client
 
 
 SETTINGS = "/einstellungen"
@@ -87,7 +87,7 @@ def check_colors(client, existing):
 def check_old_password(base, old):
     client = Client(base)
     client.request("/anmelden", 401, {
-        "username": "team", "password": old, "csrf": client.csrf("/anmelden"),
+        "username": TEAM_USERNAME, "password": old, "csrf": client.csrf("/anmelden"),
     })
     _, headers = client.request("/profil", 303)
     assert headers["Location"] == "/anmelden"
@@ -132,7 +132,7 @@ def check_browser(base, password, white, black, executable):
             for width in (1200, 390):
                 page = browser.new_page(color_scheme=mode, viewport={"width": width, "height": 850})
                 page.goto(base + "/anmelden")
-                page.get_by_label("Benutzername").fill("team")
+                page.get_by_label("Benutzername").fill(TEAM_USERNAME)
                 page.get_by_label("Passwort", exact=True).fill(password)
                 page.get_by_role("button", name="Anmelden").click()
                 page.get_by_label("Profil", exact=True).select_option(index=1)

@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
+from http_smoke import TEAM_USERNAME
 from navigation_browser import reveal_navigation
 
 
@@ -26,7 +27,7 @@ def image_file(name, kind, *, size=(80, 40), color=(20, 120, 170)):
 
 def login(page, base, password):
     page.goto(base + "/anmelden")
-    page.get_by_label("Benutzername").fill("team")
+    page.get_by_label("Benutzername").fill(TEAM_USERNAME)
     page.get_by_label("Passwort").fill(password)
     page.get_by_role("button", name="Anmelden").click()
     expect(page.get_by_role("heading", name="Wer arbeitet gerade?")).to_be_visible()

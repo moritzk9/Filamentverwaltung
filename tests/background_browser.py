@@ -9,6 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 from colors_and_team_password import create_variant, sign_in
 from design_browser import no_page_overflow, readable_contrast
 from design_settings_browser import login
+from http_smoke import TEAM_USERNAME
 
 
 DEFAULTS = {mode: f"/static/backgrounds/default-{mode}.webp" for mode in ("light", "dark")}
@@ -103,7 +104,7 @@ def after_recreate(browser, base, password):
         assert_background(page, SAVED[mode])
         readable_contrast(page.locator("h1"))
         readable_contrast(page.get_by_label("Benutzername"))
-        page.get_by_label("Benutzername").fill("team")
+        page.get_by_label("Benutzername").fill(TEAM_USERNAME)
         page.get_by_label("Passwort", exact=True).fill(password)
         page.get_by_role("button", name="Anmelden").click()
         expect(page.get_by_role("heading", name="Wer arbeitet gerade?")).to_be_visible()

@@ -1,12 +1,14 @@
 """Erzeugt installationseigene Geheimnisse mit Python-Standardbibliothek."""
 
 import argparse
+from getpass import GetPassWarning, getpass
 import hashlib
 import os
 from pathlib import Path
 import re
 import secrets
 import tempfile
+import warnings
 
 
 def write_private(path, content):
@@ -107,25 +109,29 @@ def main():
 
     if env_path.exists() or env_path.is_symlink():
         parser.error(".env existiert bereits.")
-    team_path.parent.mkdir(mode=0o700, exist_ok=True)
-    team_password = secrets.token_urlsafe(24)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GetPassWarning)
+        try:
+            team_password = getpass("Startpasswort für 3duser: ")
+            if not 1 <= len(team_password) <= 256:
+                parser.error("Das Startpasswort muss 1 bis 256 Zeichen lang sein.")
+            if team_password != getpass("Startpasswort wiederholen: "):
+                parser.error("Die Startpasswörter stimmen nicht überein.")
+        except (GetPassWarning, EOFError, KeyboardInterrupt):
+            parser.error("Für die verdeckte Eingabe des Startpassworts ist ein Terminal erforderlich.")
     eula = "Y" if args.accept_eula else "N"
-    write_private(team_path, team_password + "\n")
-    try:
-        write_private(env_path, (
-            f"ACCEPT_EULA={eula}\n"
-            f"MSSQL_SA_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
-            "MSSQL_DATABASE=Filamentverwaltung\n"
-            "DB_APP_USER=filament_app\n"
-            f"DB_APP_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
-            f"TEAM_PASSWORD_HASH={team_password_hash(team_password)}\n"
-            f"APP_SECRET_KEY={secrets.token_hex(32)}\n"
-            f"APP_PORT={args.port}\nCOOKIE_SECURE=false\n"
-        ))
-    except OSError:
-        team_path.unlink()
-        raise
-    print(".env und .secrets/team-passwort angelegt. Teamkonto: team")
+    write_private(env_path, (
+        f"ACCEPT_EULA={eula}\n"
+        f"MSSQL_SA_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
+        "MSSQL_DATABASE=Filamentverwaltung\n"
+        "DB_APP_USER=filament_app\n"
+        f"DB_APP_PASSWORD=Aa1!{secrets.token_hex(24)}\n"
+        "TEAM_USERNAME=3duser\nTEAM_REQUIRE_PASSWORD_CHANGE=true\n"
+        f"TEAM_PASSWORD_HASH={team_password_hash(team_password)}\n"
+        f"APP_SECRET_KEY={secrets.token_hex(32)}\n"
+        f"APP_PORT={args.port}\nCOOKIE_SECURE=false\n"
+    ))
+    print(".env angelegt. Teamkonto: 3duser")
 
 
 if __name__ == "__main__":

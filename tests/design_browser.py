@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
-from http_smoke import Client
+from http_smoke import TEAM_USERNAME, Client
 from navigation_browser import reveal_navigation
 
 
@@ -62,7 +62,7 @@ def check_error(page, control, error_id, message):
 def exercise(page, base, password, barcode, profile, width, screenshots):
     page.goto(base)
     no_page_overflow(page)
-    page.get_by_label("Benutzername").fill("team")
+    page.get_by_label("Benutzername").fill(TEAM_USERNAME)
     page.get_by_label("Passwort").fill("ungueltig")
     page.get_by_role("button", name="Anmelden").click()
     check_error(page, "#login-password", "error-password", "ungültig")
