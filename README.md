@@ -21,7 +21,7 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2 und ein freier 
    [ -e .env ] || install -m 600 .env.example .env
    ```
 
-   Die Vorlage enthält den Hash für das Startpasswort `1234`. Der Schlüssel für Sitzungen wird bei der MSSQL-Einrichtung zufällig erzeugt und bleibt in der Datenbank gespeichert. Ein bereits gesetzter `APP_SECRET_KEY` hat Vorrang. Mit `FILAMENT_IMAGE_TAG` lässt sich eine feste Version wie `v1.0.0` auswählen. Standardmäßig verwenden `app` und `init` den Tag `stable`.
+   Die Vorlage enthält den Hash für das Startpasswort `1234`. Der Schlüssel für Sitzungen wird bei der MSSQL-Einrichtung zufällig erzeugt und bleibt in der Datenbank gespeichert. Ein bereits gesetzter `APP_SECRET_KEY` hat Vorrang. Standardmäßig verwenden `app` und `init` den Tag `latest`. Mit `FILAMENT_IMAGE_TAG` lässt sich eine feste Version wie `v1.0.2` auswählen.
 
 3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
 
@@ -42,7 +42,19 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2 und ein freier 
 
    Melde dich bei einer neuen Installation mit `3duser` und `1234` an. Beim ersten Login musst du ein neues Passwort festlegen. Danach wählst du dein Profil und gelangst zur Bestandsübersicht. Das neue Passwort wird in MSSQL gespeichert. Bei Updates die bestehende `.env` und Datenbank weiterverwenden, damit Benutzername und Passwort erhalten bleiben.
 
-   Einen anderen App-Benutzernamen kannst du mit `TEAM_USERNAME` und einen anderen Webport mit `APP_PORT` in `.env` setzen. Die Änderungen werden nach Neuerstellung des App-Containers wirksam. Für Docker Engine vor Version 28 die dokumentierte Einschränkung der Loopback-Portbindung beachten. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
+   Einen anderen App-Benutzernamen kannst du mit `TEAM_USERNAME` in `.env` setzen. Die Änderung wird nach Neuerstellung des App-Containers wirksam.
+
+### Ports und Bind-Adresse
+
+| Variable in `.env` | Standard | Verwendung |
+| --- | --- | --- |
+| `APP_PORT` | `8080` | Veröffentlichter Web-Port auf dem Docker-Host |
+| `APP_BIND_ADDRESS` | `127.0.0.1` | Bind-Adresse auf dem Docker-Host |
+| `APP_CONTAINER_PORT` | `8000` | Interner Web-Port für Gunicorn, Portweiterleitung und Healthcheck |
+| `MSSQL_HOST` | erforderlich bei externem MSSQL | Adresse des externen SQL Servers |
+| `MSSQL_PORT` | `1433` | TCP-Port des externen SQL Servers |
+
+Die drei Web-Einstellungen werden nach Neuerstellung des App-Containers wirksam. Bei einem anderen `APP_PORT` die Browseradresse, den SSH-Tunnel und gegebenenfalls den Reverse Proxy entsprechend anpassen. Bei Updates die bisherigen Werte in der lokalen `.env` beibehalten. Compose veröffentlicht keinen SQL-Port auf dem Docker-Host. Für Docker Engine vor Version 28 gilt die dokumentierte Einschränkung der Loopback-Portbindung. [Docker-Portbindung](https://docs.docker.com/engine/network/port-publishing/)
 
 ### Privates Paket und Registry-Anmeldung
 
@@ -68,6 +80,8 @@ MSSQL_DATABASE=Filamentverwaltung
 MSSQL_ADMIN_USER=sa
 MSSQL_TRUST_SERVER_CERTIFICATE=no
 ```
+
+Beim Serverbetrieb aus dem Git-Klon stattdessen `COMPOSE_FILE=compose.server.yaml:compose.external.yaml` verwenden. Der externe SQL-Port wird nur für die ausgehende Verbindung der App und von `init` verwendet.
 
 `MSSQL_SA_PASSWORD` auf das SQL-Passwort des unter `MSSQL_ADMIN_USER` angegebenen Kontos setzen. Den Namen der vorhandenen Datenbank unter `MSSQL_DATABASE` eintragen. Standardmäßig heißt die Datenbank `Filamentverwaltung`. `init` braucht die passenden Rechte, um die konfigurierte Datenbank bei Bedarf anzulegen und ihr Schema einzurichten oder zu migrieren. Für den SQL-Login der App den Benutzernamen unter `DB_APP_USER` und das Passwort unter `DB_APP_PASSWORD` eintragen. Standardmäßig heißt der Login `filament_app`. Existiert der Login bereits, muss das konfigurierte Passwort dazu passen. TCP/IP und der gewählte Port müssen vom Docker-Host aus erreichbar sein. Bei Zertifikatsprüfung muss das Zertifikat für die eingetragene Adresse gültig und im Container vertrauenswürdig sein. Für ein bewusst akzeptiertes selbstsigniertes Testzertifikat lässt sich `MSSQL_TRUST_SERVER_CERTIFICATE=yes` setzen. Die Verbindung bleibt dabei verschlüsselt. [Microsoft ODBC-Verbindung und Zertifikatsprüfung](https://learn.microsoft.com/en-us/sql/connect/odbc/linux-mac/connection-string-keywords-and-data-source-names-dsns)
 
@@ -103,9 +117,9 @@ Bei Nutzung der Serverdatei direkt aus dem Quellrepository statt aus dem Archiv 
 
 ## App-Updates und Rückkehr zur vorherigen Version
 
-Vor dem Update die Release-Hinweise und die README aus dem neuen Archiv prüfen. Neue Compose- oder `.env`-Einstellungen gegebenenfalls übernehmen und die vorhandenen Zugangsdaten, Einstellungen und Volumes beibehalten. Für die Rückkehr die bisher eingesetzte Release-Version festhalten. Bei `stable` zeigt `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$(docker compose ps -q app)"` die Version des laufenden Images an. Vor der Migration eine SQL-Sicherung und die dazu passende Sicherung der Uploads erstellen.
+Vor dem Update die Release-Hinweise und die README aus dem neuen Archiv prüfen. Neue Compose- oder `.env`-Einstellungen gegebenenfalls übernehmen und die vorhandenen Ports, Zugangsdaten, Einstellungen und Volumes beibehalten. Für die Rückkehr die bisher eingesetzte Release-Version festhalten. Bei `latest` und `stable` zeigt `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$(docker compose ps -q app)"` die Version des laufenden Images an. Vor der Migration eine SQL-Sicherung und die dazu passende Sicherung der Uploads erstellen.
 
-Bei fest eingestellter Version `FILAMENT_IMAGE_TAG` auf die Zielversion umstellen. Bei `stable` lädt der Pull das aktuelle stabile Image für den folgenden Neustart. Den Ablauf im Installationsordner ausführen.
+Bei fest eingestellter Version `FILAMENT_IMAGE_TAG` auf die Zielversion umstellen. Die Tags `latest` und `stable` laden die neueste freigegebene stabile Version. Vor dem Update mit `docker compose config --images` prüfen, welches Image aufgelöst wird. `FILAMENT_IMAGE_TAG` und `FILAMENT_IMAGE_REPOSITORY` aus der Shell haben Vorrang vor den Werten in `.env`. Den Ablauf im Installationsordner ausführen.
 
 ```bash
 docker compose pull app init &&
@@ -165,7 +179,7 @@ SQL Server Developer ist für Entwicklung und Test lizenziert. Für den produkti
 
 ## Releases
 
-Die GitHub-Actions-Datei `.github/workflows/release.yml` startet bei einem gepushten stabilen Versionstag im Format `vMAJOR.MINOR.PATCH`. Sie testet das gebaute Linux-amd64-Image mit MSSQL, veröffentlicht den festen Versionstag und erstellt danach eine GitHub Release mit Änderungsübersicht, Image-Digest, Installationsarchiv und SHA-256-Prüfsumme. `stable` folgt dem höchsten veröffentlichten stabilen Versionstag. Commits auf dem Projektbranch erstellen keine Release. Der erste Versionstag wird erst nach Freigabe gesetzt.
+Die GitHub-Actions-Datei `.github/workflows/release.yml` startet bei einem gepushten stabilen Versionstag im Format `vMAJOR.MINOR.PATCH`. Sie testet das gebaute Linux-amd64-Image mit MSSQL, veröffentlicht den festen Versionstag und erstellt danach eine GitHub Release mit Änderungsübersicht, Image-Digest, Installationsarchiv und SHA-256-Prüfsumme. `stable` und `latest` übernehmen den Digest des höchsten veröffentlichten stabilen Versionstags. Entwürfe und Vorabversionen werden bei der Auswahl übersprungen. Ein manueller Lauf des Workflows aktualisiert die beiden Tags auf Basis der bestehenden Releases. Commits auf dem Projektbranch erstellen keine Release.
 
 Für neue Versionen die für den Server relevanten Compose- oder `.env`-Änderungen und die SQL-/Upload-Kompatibilität in der mitgelieferten README festhalten. Bereits veröffentlichte Versionstags beibehalten.
 

@@ -1,4 +1,4 @@
-x-app-image: &app-image ${FILAMENT_IMAGE_REPOSITORY:-ghcr.io/moritzk9/filamentverwaltung}:${FILAMENT_IMAGE_TAG:-stable}
+x-app-image: &app-image ${FILAMENT_IMAGE_REPOSITORY:-ghcr.io/moritzk9/filamentverwaltung}:${FILAMENT_IMAGE_TAG:-latest}
 
 services:
   db:
@@ -36,8 +36,11 @@ services:
   app:
     image: *app-image
     platform: linux/amd64
+    command: ["gunicorn", "--bind", "0.0.0.0:${APP_CONTAINER_PORT:-8000}", "--workers", "2", "--threads", "2", "--no-control-socket", "--access-logfile", "-", "filament.web:app"]
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8000"
+      - target: ${APP_CONTAINER_PORT:-8000}
+        published: "${APP_PORT:-8080}"
+        host_ip: "${APP_BIND_ADDRESS:-127.0.0.1}"
     networks: [default, storage]
     volumes:
       - design_assets:/var/lib/filament-design
@@ -55,7 +58,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/gesund', timeout=3).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:${APP_CONTAINER_PORT:-8000}/gesund', timeout=3).close()"]
       interval: 10s
       timeout: 5s
       retries: 6

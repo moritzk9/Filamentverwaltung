@@ -10,6 +10,7 @@ export FILAMENT_IMAGE_TAG=${image##*:}
 project=filament-release-test-$$
 compose=(docker compose -p "$project" --env-file "$workspace/.env" -f "$root/compose.server.yaml")
 port=${RELEASE_TEST_PORT:-18080}
+export APP_CONTAINER_PORT=${RELEASE_TEST_CONTAINER_PORT:-18000}
 base="http://127.0.0.1:$port"
 password="$workspace/new-password"
 export TEST_TEAM_USERNAME=3duser

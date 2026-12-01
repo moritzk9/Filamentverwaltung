@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
 
 concurrency:
   group: filamentverwaltung-release
@@ -19,6 +20,7 @@ defaults:
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -72,7 +74,6 @@ jobs:
           echo "ref=$digest_ref" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Release mit Installationsarchiv erstellen
-        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST_REF: ${{ steps.image.outputs.ref }}
@@ -112,10 +113,45 @@ jobs:
                 --latest="$latest" --notes-file "$install_dir/release-notes.md"
             fi
           fi
-          echo "latest=$latest" >> "$GITHUB_OUTPUT"
-
-      - name: Stable auf dieselbe Image-Version setzen
-        if: steps.release.outputs.latest == 'true'
+  promote:
+    name: Stable und Latest veröffentlichen
+    needs: release
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/moritzk9/filamentverwaltung
+    steps:
+      - name: Beide Tags auf den höchsten freigegebenen Versions-Tag setzen
         env:
-          DIGEST_REF: ${{ steps.image.outputs.ref }}
-        run: docker buildx imagetools create --prefer-index=false --tag "$IMAGE:stable" "$DIGEST_REF"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          version=$(printf '%s\n' "$released" |
+            awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | sort -V | tail -n 1)
+          if [[ -z "$version" ]]; then
+            echo "Keine veröffentlichte stabile Version gefunden." >&2
+            exit 1
+          fi
+
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image_digest() {
+            docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" && !printed { print $2; printed = 1 }'
+          }
+          digest=$(image_digest "$IMAGE:$version")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$IMAGE:stable" --tag "$IMAGE:latest" "$IMAGE@$digest"
+          for alias in stable latest; do
+            actual=$(image_digest "$IMAGE:$alias")
+            if [[ "$actual" != "$digest" ]]; then
+              echo "$IMAGE:$alias verweist auf $actual statt $digest." >&2
+              exit 1
+            fi
+          done
+          docker pull "$IMAGE:latest"
+          printf 'stable und latest: %s (%s)\n' "$version" "$digest"
