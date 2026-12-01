@@ -5,10 +5,15 @@ umask 077
 image=${1:?App-Image mit Tag angeben}
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 workspace=$(mktemp -d)
-export FILAMENT_IMAGE_REPOSITORY=${image%:*}
-export FILAMENT_IMAGE_TAG=${image##*:}
 project=filament-release-test-$$
-compose=(docker compose -p "$project" --env-file "$workspace/.env" -f "$root/compose.server.yaml")
+cat > "$workspace/image.yaml" <<EOF
+services:
+  app: &test-image
+    image: "$image"
+    pull_policy: never
+  init: *test-image
+EOF
+compose=(docker compose -p "$project" --env-file "$workspace/.env" -f "$root/compose.yaml" -f "$workspace/image.yaml")
 port=${RELEASE_TEST_PORT:-18080}
 export APP_CONTAINER_PORT=${RELEASE_TEST_CONTAINER_PORT:-18000}
 base="http://127.0.0.1:$port"

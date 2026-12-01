@@ -21,7 +21,7 @@ Auf dem Server werden Linux x86-64, Docker Engine mit Compose v2 und ein freier 
    [ -e .env ] || install -m 600 .env.example .env
    ```
 
-   Die Vorlage enthält den Hash für das Startpasswort `1234`. Der Schlüssel für Sitzungen wird bei der MSSQL-Einrichtung zufällig erzeugt und bleibt in der Datenbank gespeichert. Ein bereits gesetzter `APP_SECRET_KEY` hat Vorrang. Standardmäßig verwenden `app` und `init` den Tag `latest`. Mit `FILAMENT_IMAGE_TAG` lässt sich eine feste Version wie `v1.0.2` auswählen.
+   Die Vorlage enthält den Hash für das Startpasswort `1234`. Der Schlüssel für Sitzungen wird bei der MSSQL-Einrichtung zufällig erzeugt und bleibt in der Datenbank gespeichert. Ein bereits gesetzter `APP_SECRET_KEY` hat Vorrang. `compose.yaml` legt für `app` und `init` das Image `ghcr.io/moritzk9/filamentverwaltung:latest` fest. Alte Werte für `FILAMENT_IMAGE_TAG` und `FILAMENT_IMAGE_REPOSITORY` können aus `.env` und der Shell entfernt werden.
 
 3. Wie unten beschrieben bei `ghcr.io` anmelden, dann den Stack starten. Docker-Befehle samt Registry-Anmeldung unter demselben Betriebssystemkonto ausführen. Wer Compose mit `sudo` betreibt, verwendet auch bei `docker login` dieses Konto.
 
@@ -81,11 +81,11 @@ MSSQL_ADMIN_USER=sa
 MSSQL_TRUST_SERVER_CERTIFICATE=no
 ```
 
-Beim Serverbetrieb aus dem Git-Klon stattdessen `COMPOSE_FILE=compose.server.yaml:compose.external.yaml` verwenden. Der externe SQL-Port wird nur für die ausgehende Verbindung der App und von `init` verwendet.
+Die Einstellung für `COMPOSE_FILE` gilt auch bei einer Installation aus dem Git-Klon. Der externe SQL-Port wird nur für die ausgehende Verbindung der App und von `init` verwendet.
 
 `MSSQL_SA_PASSWORD` auf das SQL-Passwort des unter `MSSQL_ADMIN_USER` angegebenen Kontos setzen. Den Namen der vorhandenen Datenbank unter `MSSQL_DATABASE` eintragen. Standardmäßig heißt die Datenbank `Filamentverwaltung`. `init` braucht die passenden Rechte, um die konfigurierte Datenbank bei Bedarf anzulegen und ihr Schema einzurichten oder zu migrieren. Für den SQL-Login der App den Benutzernamen unter `DB_APP_USER` und das Passwort unter `DB_APP_PASSWORD` eintragen. Standardmäßig heißt der Login `filament_app`. Existiert der Login bereits, muss das konfigurierte Passwort dazu passen. TCP/IP und der gewählte Port müssen vom Docker-Host aus erreichbar sein. Bei Zertifikatsprüfung muss das Zertifikat für die eingetragene Adresse gültig und im Container vertrauenswürdig sein. Für ein bewusst akzeptiertes selbstsigniertes Testzertifikat lässt sich `MSSQL_TRUST_SERVER_CERTIFICATE=yes` setzen. Die Verbindung bleibt dabei verschlüsselt. [Microsoft ODBC-Verbindung und Zertifikatsprüfung](https://learn.microsoft.com/en-us/sql/connect/odbc/linux-mac/connection-string-keywords-and-data-source-names-dsns)
 
-Bei der Erstinstallation aus dem Release-Archiv `docker compose pull app init` und `docker compose up -d --no-build --wait` ausführen. Für einen lokalen Build aus dem Quellrepository `docker compose up -d --build --wait` verwenden. Ein neuer externer Server übernimmt vorhandene Daten aus dem lokalen SQL-Volume durch eine gesicherte und geprüfte Wiederherstellung der Datenbank vor dem Wechsel. Die Uploads liegen weiterhin im App-Volume `design_assets`. Bei einem Wechsel eines bisher lokalen Stacks dessen Datenbankdienst nach der Sicherung mit der bisherigen Compose-Konfiguration stoppen. Sicherung und Wartung des externen SQL Servers werden auf diesem Server durchgeführt.
+Bei der Erstinstallation `docker compose pull app init` und `docker compose up -d --no-build --wait` ausführen. Ein neuer externer Server übernimmt vorhandene Daten aus dem lokalen SQL-Volume durch eine gesicherte und geprüfte Wiederherstellung der Datenbank vor dem Wechsel. Die Uploads liegen weiterhin im App-Volume `design_assets`. Bei einem Wechsel eines bisher lokalen Stacks dessen Datenbankdienst nach der Sicherung mit der bisherigen Compose-Konfiguration stoppen. Sicherung und Wartung des externen SQL Servers werden auf diesem Server durchgeführt.
 
 Bei nur einem SQL-Login denselben Namen unter `MSSQL_ADMIN_USER` und `DB_APP_USER` eintragen. Dessen Passwort steht dann in `MSSQL_SA_PASSWORD` und `DB_APP_PASSWORD`. Die Datenbank muss bereits angelegt und der Login ihr zugeordnet sein. Für Einrichtung und Updates benötigt er die Rechte für Schemaänderungen in dieser Datenbank, etwa über `db_owner`. [MSSQL-Datenbankrollen](https://learn.microsoft.com/de-de/sql/relational-databases/security/authentication-access/database-level-roles)
 
@@ -113,13 +113,13 @@ Im selben Installationsordner arbeiten und `.env`, Compose-Projektnamen, Dienstn
 2. Aus dem entpackten Release-Archiv **nur** dessen `compose.yaml` über die bisherige Datei im vorhandenen Installationsordner kopieren. Die vorhandene `.env` behalten. Bei Bedarf einen festen Tag ergänzen. Mit `docker compose config --images` lassen sich die aufgelösten Imagenamen prüfen.
 3. Den nachfolgenden Update-Ablauf ausführen. Bei der Prüfung von `docker compose ps -a` muss derselbe Datenbankdienst zum selben Projekt sichtbar sein. Anschließend Anmeldung, Profile, Bestand und Design prüfen.
 
-Bei Nutzung der Serverdatei direkt aus dem Quellrepository statt aus dem Archiv kann dieselbe Datei mit `docker compose -f compose.server.yaml …` ausgewählt werden. Alle Befehle für eine Installation müssen dieselbe Datei und denselben Projektnamen verwenden.
+Git-Klon und Release-Archiv verwenden dieselbe `compose.yaml`. `docker compose pull app init` kann direkt im Installationsordner ausgeführt werden. Alle Befehle für eine Installation müssen dieselbe Compose-Konfiguration und denselben Projektnamen verwenden.
 
 ## App-Updates und Rückkehr zur vorherigen Version
 
 Vor dem Update die Release-Hinweise und die README aus dem neuen Archiv prüfen. Neue Compose- oder `.env`-Einstellungen gegebenenfalls übernehmen und die vorhandenen Ports, Zugangsdaten, Einstellungen und Volumes beibehalten. Für die Rückkehr die bisher eingesetzte Release-Version festhalten. Bei `latest` und `stable` zeigt `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$(docker compose ps -q app)"` die Version des laufenden Images an. Vor der Migration eine SQL-Sicherung und die dazu passende Sicherung der Uploads erstellen.
 
-Bei fest eingestellter Version `FILAMENT_IMAGE_TAG` auf die Zielversion umstellen. Die Tags `latest` und `stable` laden die neueste freigegebene stabile Version. Vor dem Update mit `docker compose config --images` prüfen, welches Image aufgelöst wird. `FILAMENT_IMAGE_TAG` und `FILAMENT_IMAGE_REPOSITORY` aus der Shell haben Vorrang vor den Werten in `.env`. Den Ablauf im Installationsordner ausführen.
+Der fest eingetragene Tag `latest` lädt die neueste freigegebene stabile Version. Vor dem Update mit `docker compose config --images` prüfen, dass beide App-Dienste `ghcr.io/moritzk9/filamentverwaltung:latest` verwenden. Den Ablauf im Installationsordner ausführen.
 
 ```bash
 docker compose pull app init &&
@@ -130,7 +130,19 @@ docker compose up -d --no-build --no-deps --pull never --wait app
 
 Der Pull aktualisiert nur die Images von `app` und `init`. `--no-deps` lässt den vorhandenen `db`-Container unabhängig von lokal verfügbaren SQL-Images weiterlaufen. Erst wenn `init` die Migration erfolgreich abgeschlossen hat, startet `app` mit dem geladenen Image. Mit `docker compose ps -a` und `curl -fsS http://127.0.0.1:8080/gesund` prüfen. Bei einem Migrationsfehler zuerst `docker compose logs init` prüfen.
 
-Für ein Rollback `FILAMENT_IMAGE_TAG` auf die vorherige freigegebene Version setzen, gegebenenfalls deren archivierte Compose-Datei und kompatible Konfiguration verwenden und dieselben vier Befehle ausführen. Ein reiner Image-Wechsel funktioniert, wenn die vorherige App das aktuelle SQL-Schema, die vorhandenen Daten und das Uploadformat unterstützt. Das Init-Image führt keine Abwärtsmigration durch. Bei einer inkompatiblen Migration App und Schreiber anhalten, die SQL-Sicherung und bei geänderten Uploads deren zusammengehörige Sicherung vom Stand vor dem Update wiederherstellen und dann die vorherige Version starten. Änderungen nach dem Sicherungszeitpunkt sind in diesem alten Stand nicht enthalten. Für die Rückkehr zum früheren lokalen Build die gesicherte Compose-Datei und das passende lokale Image im selben Projekt verwenden, ebenfalls erst nach Prüfung der Datenkompatibilität.
+Für ein Rollback eine separate `compose.rollback.yaml` anlegen und für beide Dienste denselben früheren Versionstag eintragen:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/moritzk9/filamentverwaltung:v1.0.2
+  init:
+    image: ghcr.io/moritzk9/filamentverwaltung:v1.0.2
+```
+
+In `.env` vorübergehend `COMPOSE_FILE=compose.yaml:compose.rollback.yaml` setzen. Bei externem MSSQL `COMPOSE_FILE=compose.yaml:compose.external.yaml:compose.rollback.yaml` verwenden. Anschließend dieselben vier Update-Befehle ausführen. Für die Rückkehr zu `latest` die Rollback-Datei wieder aus `COMPOSE_FILE` entfernen und erneut aktualisieren.
+
+Ein reiner Image-Wechsel funktioniert, wenn die vorherige App das aktuelle SQL-Schema, die vorhandenen Daten und das Uploadformat unterstützt. Das Init-Image führt keine Abwärtsmigration durch. Bei einer inkompatiblen Migration App und Schreiber anhalten, die SQL-Sicherung und bei geänderten Uploads deren zusammengehörige Sicherung vom Stand vor dem Update wiederherstellen und dann die vorherige Version starten. Änderungen nach dem Sicherungszeitpunkt sind in diesem alten Stand nicht enthalten. Für die Rückkehr zum früheren lokalen Build die gesicherte Compose-Datei und das passende lokale Image im selben Projekt verwenden, ebenfalls erst nach Prüfung der Datenkompatibilität.
 
 SQL-Server-Updates getrennt planen, sichern und testen. `MSSQL_IMAGE` kann einen geprüften SQL-Server-Tag oder -Digest enthalten. Nur bei der bewussten SQL-Wartung `docker compose pull db` und anschließend `docker compose up -d --no-build --wait db` verwenden. Nach der Wartung den App-Zugriff prüfen.
 

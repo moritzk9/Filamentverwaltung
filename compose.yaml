@@ -1,9 +1,9 @@
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2025-latest
+    image: ${MSSQL_IMAGE:-mcr.microsoft.com/mssql/server:2025-latest}
     environment:
       ACCEPT_EULA: ${ACCEPT_EULA:?Lizenzstatus in .env erforderlich}
-      MSSQL_PID: StandardDeveloper
+      MSSQL_PID: ${MSSQL_PID:-StandardDeveloper}
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Datenbank-Admin-Passwort fehlt}
       MSSQL_MEMORY_LIMIT_MB: "2048"
     volumes:
@@ -18,8 +18,8 @@ services:
       start_period: 30s
 
   init:
-    image: ${COMPOSE_PROJECT_NAME}-app:local
-    pull_policy: never
+    image: ghcr.io/moritzk9/filamentverwaltung:latest
+    platform: linux/amd64
     command: ["python", "-m", "filament.init_db"]
     networks: [storage]
     depends_on:
@@ -32,11 +32,8 @@ services:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Datenbank-App-Passwort fehlt}
 
   app:
-    image: ${COMPOSE_PROJECT_NAME}-app:local
-    build:
-      context: .
-      args:
-        ACCEPT_EULA: ${ACCEPT_EULA:?Lizenzstatus in .env erforderlich}
+    image: ghcr.io/moritzk9/filamentverwaltung:latest
+    platform: linux/amd64
     command: ["gunicorn", "--bind", "0.0.0.0:${APP_CONTAINER_PORT:-8000}", "--workers", "2", "--threads", "2", "--no-control-socket", "--access-logfile", "-", "filament.web:app"]
     ports:
       - target: ${APP_CONTAINER_PORT:-8000}

@@ -91,8 +91,7 @@ jobs:
             range=HEAD
             if [[ -n "$previous" ]]; then range="$previous..HEAD"; fi
             install_dir=$(mktemp -d)
-            cp compose.server.yaml "$install_dir/compose.yaml"
-            cp compose.external.yaml README.md configure.py .env.example "$install_dir/"
+            cp compose.yaml compose.external.yaml README.md configure.py .env.example "$install_dir/"
             asset="filamentverwaltung-$VERSION.tar.gz"
             tar -czf "$asset" -C "$install_dir" compose.yaml compose.external.yaml README.md configure.py .env.example
             sha256sum "$asset" > "$asset.sha256"
@@ -125,6 +124,10 @@ jobs:
     env:
       IMAGE: ghcr.io/moritzk9/filamentverwaltung
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Beide Tags auf den höchsten freigegebenen Versions-Tag setzen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -153,5 +156,14 @@ jobs:
               exit 1
             fi
           done
-          docker pull "$IMAGE:latest"
           printf 'stable und latest: %s (%s)\n' "$version" "$digest"
+
+      - name: Standardinstallation aus frischem Checkout prüfen
+        run: |
+          umask 077
+          python3 tests/first_login.py configure "$PWD" 8080
+          printf 'FILAMENT_IMAGE_TAG=obsolete\nFILAMENT_IMAGE_REPOSITORY=example.invalid/old\n' >> .env
+          export FILAMENT_IMAGE_TAG=wrong FILAMENT_IMAGE_REPOSITORY=example.invalid/wrong
+          docker compose config --format json |
+            jq -e --arg image "$IMAGE:latest" '.services | .app.image == $image and .init.image == $image'
+          docker compose pull app init
